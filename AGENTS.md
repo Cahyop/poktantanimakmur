@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- All ledger data lives in localStorage via `src/lib/store.tsx` (LedgerProvider in __root); loaded in useEffect to stay SSR-safe.
+- Financial formulas live only in `src/lib/ledger.ts` (tested in src/test/ledger.test.ts); pages never recompute them inline.
+- Each menu item is its own route file; shared layout is `src/components/Shell.tsx`.

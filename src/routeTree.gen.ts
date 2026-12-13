@@ -10,33 +10,92 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ExportRouteImport } from './routes/export'
+import { Route as KonsolidasiRouteImport } from './routes/konsolidasi'
+import { Route as LaporanRouteImport } from './routes/laporan'
+import { Route as PengeluaranRouteImport } from './routes/pengeluaran'
+import { Route as PeriodeRouteImport } from './routes/periode'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExportRoute = ExportRouteImport.update({
+  id: '/export',
+  path: '/export',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KonsolidasiRoute = KonsolidasiRouteImport.update({
+  id: '/konsolidasi',
+  path: '/konsolidasi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LaporanRoute = LaporanRouteImport.update({
+  id: '/laporan',
+  path: '/laporan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PengeluaranRoute = PengeluaranRouteImport.update({
+  id: '/pengeluaran',
+  path: '/pengeluaran',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PeriodeRoute = PeriodeRouteImport.update({
+  id: '/periode',
+  path: '/periode',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/export': typeof ExportRoute
+  '/konsolidasi': typeof KonsolidasiRoute
+  '/laporan': typeof LaporanRoute
+  '/pengeluaran': typeof PengeluaranRoute
+  '/periode': typeof PeriodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/export': typeof ExportRoute
+  '/konsolidasi': typeof KonsolidasiRoute
+  '/laporan': typeof LaporanRoute
+  '/pengeluaran': typeof PengeluaranRoute
+  '/periode': typeof PeriodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/export': typeof ExportRoute
+  '/konsolidasi': typeof KonsolidasiRoute
+  '/laporan': typeof LaporanRoute
+  '/pengeluaran': typeof PengeluaranRoute
+  '/periode': typeof PeriodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    '/' | '/export' | '/konsolidasi' | '/laporan' | '/pengeluaran' | '/periode'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    '/' | '/export' | '/konsolidasi' | '/laporan' | '/pengeluaran' | '/periode'
+  id:
+    | '__root__'
+    | '/'
+    | '/export'
+    | '/konsolidasi'
+    | '/laporan'
+    | '/pengeluaran'
+    | '/periode'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ExportRoute: typeof ExportRoute
+  KonsolidasiRoute: typeof KonsolidasiRoute
+  LaporanRoute: typeof LaporanRoute
+  PengeluaranRoute: typeof PengeluaranRoute
+  PeriodeRoute: typeof PeriodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +107,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/export': {
+      id: '/export'
+      path: '/export'
+      fullPath: '/export'
+      preLoaderRoute: typeof ExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/konsolidasi': {
+      id: '/konsolidasi'
+      path: '/konsolidasi'
+      fullPath: '/konsolidasi'
+      preLoaderRoute: typeof KonsolidasiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/laporan': {
+      id: '/laporan'
+      path: '/laporan'
+      fullPath: '/laporan'
+      preLoaderRoute: typeof LaporanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pengeluaran': {
+      id: '/pengeluaran'
+      path: '/pengeluaran'
+      fullPath: '/pengeluaran'
+      preLoaderRoute: typeof PengeluaranRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/periode': {
+      id: '/periode'
+      path: '/periode'
+      fullPath: '/periode'
+      preLoaderRoute: typeof PeriodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ExportRoute: ExportRoute,
+  KonsolidasiRoute: KonsolidasiRoute,
+  LaporanRoute: LaporanRoute,
+  PengeluaranRoute: PengeluaranRoute,
+  PeriodeRoute: PeriodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,0 +1,71 @@
+import { Link, Outlet } from "@tanstack/react-router";
+import { BarChart3, CalendarRange, FileDown, FileText, Layers, Wallet } from "lucide-react";
+import { useLedger } from "@/lib/store";
+import { namaPeriode } from "@/lib/ledger";
+
+const MENU = [
+  { to: "/", label: "Dashboard", icon: BarChart3 },
+  { to: "/periode", label: "Periode", icon: CalendarRange },
+  { to: "/laporan", label: "Laporan", icon: FileText },
+  { to: "/konsolidasi", label: "Konsolidasi", icon: Layers },
+  { to: "/pengeluaran", label: "Pengeluaran", icon: Wallet },
+  { to: "/export", label: "Export", icon: FileDown },
+] as const;
+
+const FULL: Record<string, string> = {
+  Periode: "Periode Laporan", Laporan: "Laporan Pekerjaan", Pengeluaran: "Pengeluaran Gabungan", Export: "Export Laporan",
+};
+
+export function Shell() {
+  const { data, update, ready } = useLedger();
+  return (
+    <div className="min-h-screen bg-background text-foreground md:flex">
+      <aside className="no-print hidden w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex md:min-h-screen md:sticky md:top-0 md:h-screen">
+        <div className="px-6 py-6">
+          <div className="text-xl font-bold tracking-tight">CombiLedger</div>
+          <div className="text-xs opacity-70">Laporan Keuangan Combi</div>
+        </div>
+        <nav className="flex flex-col gap-1 px-3">
+          {MENU.map((m) => (
+            <Link key={m.to} to={m.to} activeOptions={{ exact: m.to === "/" }}
+              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium opacity-80 hover:bg-sidebar-accent hover:opacity-100"
+              activeProps={{ className: "bg-sidebar-primary !opacity-100 text-sidebar-primary-foreground" }}>
+              <m.icon className="h-4 w-4" /> {FULL[m.label] ?? m.label}
+            </Link>
+          ))}
+        </nav>
+      </aside>
+      <div className="min-w-0 flex-1 pb-24 md:pb-8">
+        <header className="no-print sticky top-0 z-20 border-b bg-card/95 backdrop-blur">
+          <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-8">
+            <div className="min-w-0 font-bold text-primary md:hidden">CombiLedger</div>
+            <div className="ml-auto flex min-w-0 items-center gap-2">
+              <label htmlFor="pilih-periode" className="hidden text-sm text-muted-foreground sm:block">Periode aktif</label>
+              <select id="pilih-periode" aria-label="Periode aktif"
+                className="min-w-0 rounded-md border bg-background px-3 py-2 text-sm font-medium"
+                value={data.selectedId ?? ""}
+                onChange={(e) => update((d) => ({ ...d, selectedId: e.target.value || null }))}>
+                {data.periode.length === 0 && <option value="">Belum ada periode</option>}
+                {[...data.periode].sort((a, b) => a.tahun - b.tahun || a.bulan - b.bulan).map((p) => (
+                  <option key={p.id} value={p.id}>{namaPeriode(p)}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </header>
+        <main className="mx-auto max-w-6xl px-4 py-6 md:px-8">
+          {ready ? <Outlet /> : <p className="text-muted-foreground">Memuat data…</p>}
+        </main>
+      </div>
+      <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t bg-sidebar text-sidebar-foreground md:hidden">
+        {MENU.map((m) => (
+          <Link key={m.to} to={m.to} activeOptions={{ exact: m.to === "/" }}
+            className="flex flex-col items-center gap-1 px-1 py-2 text-[10px] opacity-70"
+            activeProps={{ className: "!opacity-100 text-sidebar-primary-foreground bg-sidebar-primary" }}>
+            <m.icon className="h-5 w-5" /> <span className="truncate">{m.label}</span>
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
+}
