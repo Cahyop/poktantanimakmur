@@ -33,3 +33,5 @@ use the editor.
 - All ledger data lives in localStorage via `src/lib/store.tsx` (LedgerProvider in __root); loaded in useEffect to stay SSR-safe.
 - Financial formulas live only in `src/lib/ledger.ts` (tested in src/test/ledger.test.ts); pages never recompute them inline.
 - Each menu item is its own route file; shared layout is `src/components/Shell.tsx`.
+- Reports contain category records; calculate each category before summing report and period totals to avoid applying percentages twice.
+- Keep the existing storage key and migrate legacy flat reports into the first category with an empty second category to preserve saved transactions and percentages.

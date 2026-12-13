@@ -7,7 +7,11 @@ import { periodeToCsv } from "@/lib/csv";
 import { useLedger } from "@/lib/store";
 
 export const Route = createFileRoute("/export")({
-  head: () => ({ meta: [{ title: "Export Laporan — CombiLedger" }] }),
+  head: () => ({ meta: [{ title: "Export Laporan — CombiLedger" },
+    { name: "description", content: "Cetak dan ekspor laporan Combi dengan rincian setiap kategori pekerjaan." },
+    { property: "og:title", content: "Export Laporan — CombiLedger" },
+    { property: "og:description", content: "Cetak dan ekspor laporan Combi dengan rincian setiap kategori pekerjaan." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => <NeedPeriode><ExportPage /></NeedPeriode>,
 });
 
@@ -62,10 +66,17 @@ function ExportPage() {
           <p className="text-sm">Periode: <b>{namaPeriode(p)}</b> · Dicetak {new Date().toLocaleDateString("id-ID", { dateStyle: "long" })}</p>
         </header>
         {r.per.map(({ laporan: l, hasil: h }) => (
-          <section key={l.id} className="mb-5 break-inside-avoid-page">
-            <h2 className="mb-2 font-bold">{l.nama} <span className="font-normal text-muted-foreground text-xs">(Helper {l.persenHelper}% · Perawatan {l.persenPerawatan}%)</span></h2>
-            <TxPrint title="Pemasukan" txs={l.pemasukan} />
-            <TxPrint title="Biaya Operasional" txs={l.operasional} />
+          <section key={l.id} className="mb-5">
+            <h2 className="mb-2 font-bold">{l.nama}</h2>
+            {h.kategori.map(({ kategori: k, hasil: kh }) => (
+              <section key={k.id} className="mb-4 break-inside-avoid-page">
+                <h3 className="mb-2 font-semibold">{k.nama} <span className="font-normal text-muted-foreground text-xs">(Helper {k.persenHelper}% · Perawatan {k.persenPerawatan}%)</span></h3>
+                <TxPrint title="Pemasukan" txs={k.pemasukan} />
+                <TxPrint title="Biaya Operasional" txs={k.operasional} />
+                <Rows rows={[["Gross", kh.gross], ["Biaya Operasional", kh.operasional], ["Helper", kh.helper], ["After", kh.after, true], ["Perawatan", kh.perawatan], ["Saldo Akhir Kategori", kh.saldoAkhir, true]]} />
+              </section>
+            ))}
+            <h3 className="mb-2 font-semibold">Total {l.nama}</h3>
             <Rows rows={[["Gross", h.gross], ["Biaya Operasional", h.operasional], ["Helper", h.helper], ["After", h.after, true], ["Perawatan", h.perawatan], ["Saldo Akhir Laporan", h.saldoAkhir, true]]} />
           </section>
         ))}

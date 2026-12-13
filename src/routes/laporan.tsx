@@ -4,11 +4,15 @@ import { Plus } from "lucide-react";
 import { ConfirmDelete, NeedPeriode, PageTitle, TxTable } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { hitungLaporan, namaPeriode, rupiah, uid, type Laporan } from "@/lib/ledger";
+import { hitungKategori, hitungLaporan, kategoriAwal, namaPeriode, rupiah, uid, type Kategori, type Laporan } from "@/lib/ledger";
 import { useLedger } from "@/lib/store";
 
 export const Route = createFileRoute("/laporan")({
-  head: () => ({ meta: [{ title: "Laporan Pekerjaan — CombiLedger" }] }),
+  head: () => ({ meta: [{ title: "Laporan Pekerjaan — CombiLedger" },
+    { name: "description", content: "Kelola pemasukan, operasional, Helper, dan Perawatan tiap kategori dalam laporan Combi." },
+    { property: "og:title", content: "Laporan Pekerjaan — CombiLedger" },
+    { property: "og:description", content: "Kelola pemasukan, operasional, Helper, dan Perawatan tiap kategori dalam laporan Combi." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => <NeedPeriode><LaporanPage /></NeedPeriode>,
 });
 
@@ -26,7 +30,7 @@ function LaporanPage() {
   const tambah = () => {
     if (!nama.trim()) return setErr("Nama laporan wajib diisi.");
     const id = uid();
-    updatePeriode(p.id, (pp) => ({ ...pp, laporan: [...pp.laporan, { id, nama: nama.trim(), persenHelper: 0, persenPerawatan: 0, pemasukan: [], operasional: [] }] }));
+    updatePeriode(p.id, (pp) => ({ ...pp, laporan: [...pp.laporan, { id, nama: nama.trim(), kategori: kategoriAwal() }] }));
     setActiveId(id); setNama(""); setErr("");
   };
 
@@ -80,41 +84,74 @@ function PercentInput({ label, value, onChange }: { label: string; value: number
 function LaporanDetail({ l, setLap, onDelete }: { l: Laporan; setLap: (fn: (l: Laporan) => Laporan) => void; onDelete: () => void }) {
   const h = hitungLaporan(l);
   const [nama, setNama] = useState(l.nama);
-  const rows: [string, number, boolean?][] = [
-    ["Gross", h.gross], ["Biaya Operasional", -h.operasional], [`Helper (${l.persenHelper}% × Gross)`, -h.helper],
-    ["After", h.after, true], [`Perawatan (${l.persenPerawatan}% × After)`, -h.perawatan], ["Saldo Akhir Laporan", h.saldoAkhir, true],
-  ];
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="space-y-4">
-        <div className="rounded-xl border bg-card p-4 shadow-xs">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block text-sm font-medium">Nama laporan
-              <Input className="mt-1" value={nama} onChange={(e) => setNama(e.target.value)}
-                onBlur={() => nama.trim() ? setLap((x) => ({ ...x, nama: nama.trim() })) : setNama(l.nama)} />
-            </label>
-            <PercentInput label="Persentase Helper" value={l.persenHelper} onChange={(n) => setLap((x) => ({ ...x, persenHelper: n }))} />
-            <PercentInput label="Persentase Perawatan" value={l.persenPerawatan} onChange={(n) => setLap((x) => ({ ...x, persenPerawatan: n }))} />
-          </div>
-          <div className="mt-3 flex justify-end">
-            <ConfirmDelete what={`Laporan ${l.nama}`} onConfirm={onDelete}
-              trigger={<Button variant="outline" size="sm" className="text-destructive">Hapus Laporan</Button>} />
-          </div>
+    <div className="space-y-5">
+      <div className="rounded-xl border bg-card p-4 shadow-xs">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <label className="block text-sm font-medium">Nama laporan
+            <Input className="mt-1" value={nama} onChange={(e) => setNama(e.target.value)}
+              onBlur={() => nama.trim() ? setLap((x) => ({ ...x, nama: nama.trim() })) : setNama(l.nama)} />
+          </label>
+          <ConfirmDelete what={`Laporan ${l.nama}`} onConfirm={onDelete}
+            trigger={<Button variant="outline" size="sm" className="text-destructive">Hapus Laporan</Button>} />
         </div>
-        <TxTable title="Pemasukan" items={l.pemasukan} onChange={(t) => setLap((x) => ({ ...x, pemasukan: t }))} />
-        <TxTable title="Biaya Operasional" items={l.operasional} onChange={(t) => setLap((x) => ({ ...x, operasional: t }))} />
-      </div>
-      <aside className="h-fit rounded-xl border bg-card shadow-xs lg:sticky lg:top-20">
-        <h3 className="border-b p-4 font-semibold">Perhitungan</h3>
-        <dl className="divide-y text-sm">
-          {rows.map(([k, v, bold]) => (
-            <div key={k} className={`grid grid-cols-[minmax(0,1fr)_auto] gap-2 px-4 py-2.5 ${bold ? "bg-muted/50 font-bold" : ""}`}>
-              <dt className="min-w-0">{k}</dt>
-              <dd className={`tabular-nums ${v < 0 && bold ? "text-destructive" : ""}`}>{rupiah(v)}</dd>
+        <p className="mt-3 text-sm text-muted-foreground">Setiap kategori memiliki transaksi dan persentase sendiri. Nama kategori dapat diubah sesuai pekerjaan.</p>
+        <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+          {h.kategori.map(({ kategori, hasil }) => (
+            <div key={kategori.id} className="rounded-lg bg-muted p-3">
+              <dt className="text-xs text-muted-foreground">Saldo {kategori.nama}</dt>
+              <dd className={`mt-1 font-semibold tabular-nums ${hasil.saldoAkhir < 0 ? "text-destructive" : ""}`}>{rupiah(hasil.saldoAkhir)}</dd>
             </div>
           ))}
+          <div className="rounded-lg bg-primary p-3 text-primary-foreground">
+            <dt className="text-xs">Saldo Akhir Laporan</dt>
+            <dd className="mt-1 font-bold tabular-nums">{rupiah(h.saldoAkhir)}</dd>
+          </div>
         </dl>
-      </aside>
+      </div>
+      {l.kategori.map((k) => <KategoriDetail key={k.id} k={k}
+        setKategori={(fn) => setLap((x) => ({ ...x, kategori: x.kategori.map((item) => item.id === k.id ? fn(item) : item) }))} />)}
     </div>
+  );
+}
+
+function KategoriDetail({ k, setKategori }: { k: Kategori; setKategori: (fn: (k: Kategori) => Kategori) => void }) {
+  const h = hitungKategori(k);
+  const [nama, setNama] = useState(k.nama);
+  const rows: [string, number, boolean?][] = [
+    ["Gross", h.gross], ["Biaya Operasional", -h.operasional], [`Helper (${k.persenHelper}% × Gross)`, -h.helper],
+    ["After", h.after, true], [`Perawatan (${k.persenPerawatan}% × After)`, -h.perawatan], ["Saldo Akhir Kategori", h.saldoAkhir, true],
+  ];
+  return (
+    <section aria-label={`Kategori ${k.nama}`} className="rounded-xl border bg-muted/30 p-3 sm:p-4">
+      <h2 className="mb-4 text-lg font-bold text-primary">{k.nama}</h2>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-4">
+          <div className="rounded-xl border bg-card p-4 shadow-xs">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="block text-sm font-medium">Nama kategori
+                <Input className="mt-1" value={nama} onChange={(e) => setNama(e.target.value)}
+                  onBlur={() => nama.trim() ? setKategori((x) => ({ ...x, nama: nama.trim() })) : setNama(k.nama)} />
+              </label>
+              <PercentInput label="Persentase Helper" value={k.persenHelper} onChange={(n) => setKategori((x) => ({ ...x, persenHelper: n }))} />
+              <PercentInput label="Persentase Perawatan" value={k.persenPerawatan} onChange={(n) => setKategori((x) => ({ ...x, persenPerawatan: n }))} />
+            </div>
+          </div>
+          <TxTable title="Pemasukan" items={k.pemasukan} onChange={(t) => setKategori((x) => ({ ...x, pemasukan: t }))} />
+          <TxTable title="Biaya Operasional" items={k.operasional} onChange={(t) => setKategori((x) => ({ ...x, operasional: t }))} />
+        </div>
+        <aside className="h-fit min-w-0 rounded-xl border bg-card shadow-xs">
+          <h3 className="border-b p-4 font-semibold">Perhitungan {k.nama}</h3>
+          <dl className="divide-y text-sm">
+            {rows.map(([label, value, bold]) => (
+              <div key={label} className={`grid grid-cols-[minmax(0,1fr)_auto] gap-2 px-4 py-2.5 ${bold ? "bg-muted/50 font-bold" : ""}`}>
+                <dt className="min-w-0">{label}</dt>
+                <dd className={`tabular-nums ${value < 0 && bold ? "text-destructive" : ""}`}>{rupiah(value)}</dd>
+              </div>
+            ))}
+          </dl>
+        </aside>
+      </div>
+    </section>
   );
 }

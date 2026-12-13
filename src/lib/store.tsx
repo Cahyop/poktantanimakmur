@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { dataAwal, type LedgerData, type Periode } from "./ledger";
+import { dataAwal, migrasiData, type LedgerData, type Periode } from "./ledger";
 
 const KEY = "combiledger:v1";
 type Ctx = {
@@ -18,7 +18,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(KEY);
-      setData(raw ? (JSON.parse(raw) as LedgerData) : dataAwal());
+      setData(raw ? migrasiData(JSON.parse(raw) as LedgerData) : dataAwal());
     } catch {
       setData(dataAwal());
     }

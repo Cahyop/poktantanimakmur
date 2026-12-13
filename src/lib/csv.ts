@@ -14,9 +14,14 @@ export function periodeToCsv(p: Periode): string {
     rows.push(["", "Total", txs.reduce((a, t) => a + t.nominal, 0)], []);
   };
   r.per.forEach(({ laporan: l, hasil: h }) => {
-    rows.push([`LAPORAN: ${l.nama}`], ["Persentase Helper (%)", l.persenHelper], ["Persentase Perawatan (%)", l.persenPerawatan], []);
-    txRows("Pemasukan", l.pemasukan);
-    txRows("Biaya Operasional", l.operasional);
+    rows.push([`LAPORAN: ${l.nama}`], []);
+    h.kategori.forEach(({ kategori: k, hasil: kh }) => {
+      rows.push([`KATEGORI: ${k.nama}`], ["Persentase Helper (%)", k.persenHelper], ["Persentase Perawatan (%)", k.persenPerawatan], []);
+      txRows("Pemasukan", k.pemasukan);
+      txRows("Biaya Operasional", k.operasional);
+      rows.push(["Rekap " + k.nama], ["Gross", kh.gross], ["Biaya Operasional", kh.operasional], ["Helper", kh.helper],
+        ["After", kh.after], ["Perawatan", kh.perawatan], ["Saldo Akhir Kategori", kh.saldoAkhir], []);
+    });
     rows.push(["Rekap " + l.nama], ["Gross", h.gross], ["Biaya Operasional", h.operasional], ["Helper", h.helper],
       ["After", h.after], ["Perawatan", h.perawatan], ["Saldo Akhir Laporan", h.saldoAkhir], []);
   });

@@ -1,5 +1,5 @@
 export type Tx = { id: string; tanggal: string; keterangan: string; nominal: number };
-export type Laporan = {
+export type Kategori = {
   id: string;
   nama: string;
   persenHelper: number;
@@ -7,6 +7,7 @@ export type Laporan = {
   pemasukan: Tx[];
   operasional: Tx[];
 };
+export type Laporan = { id: string; nama: string; kategori: Kategori[] };
 export type Periode = {
   id: string;
   bulan: number; // 1-12
@@ -25,7 +26,7 @@ export const namaPeriode = (p: Periode) => `${BULAN[p.bulan - 1] ?? ""} ${p.tahu
 
 export const sum = (txs: Tx[]) => txs.reduce((a, t) => a + t.nominal, 0);
 
-export function hitungLaporan(l: Laporan) {
+export function hitungKategori(l: Kategori) {
   const gross = sum(l.pemasukan);
   const operasional = sum(l.operasional);
   const helper = (l.persenHelper / 100) * gross;
@@ -35,9 +36,16 @@ export function hitungLaporan(l: Laporan) {
   return { gross, operasional, helper, after, perawatan, saldoAkhir };
 }
 
+export function hitungLaporan(l: Laporan) {
+  const kategori = l.kategori.map((k) => ({ kategori: k, hasil: hitungKategori(k) }));
+  const t = (key: keyof ReturnType<typeof hitungKategori>) => kategori.reduce((a, k) => a + k.hasil[key], 0);
+  return { kategori, gross: t("gross"), operasional: t("operasional"), helper: t("helper"),
+    after: t("after"), perawatan: t("perawatan"), saldoAkhir: t("saldoAkhir") };
+}
+
 export function hitungPeriode(p: Periode) {
   const per = p.laporan.map((l) => ({ laporan: l, hasil: hitungLaporan(l) }));
-  const t = (k: keyof ReturnType<typeof hitungLaporan>) => per.reduce((a, x) => a + x.hasil[k], 0);
+  const t = (k: keyof ReturnType<typeof hitungKategori>) => per.reduce((a, x) => a + x.hasil[k], 0);
   const saldoGabungan = t("saldoAkhir");
   const totalPengeluaranGabungan = sum(p.pengeluaranGabungan);
   return {
@@ -56,6 +64,23 @@ const fmt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
 export const rupiah = (n: number) => `${n < 0 ? "-" : ""}Rp ${fmt.format(Math.abs(Math.round(n)))}`;
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+export const kategoriAwal = (): Kategori[] => ["Dalam Desa", "Luar Desa"].map((nama) => ({
+  id: uid(), nama, persenHelper: 0, persenPerawatan: 0, pemasukan: [], operasional: [],
+}));
+
+// Keep the existing storage key and preserve every old transaction and percentage.
+export function migrasiData(data: LedgerData): LedgerData {
+  return { ...data, periode: data.periode.map((p) => ({ ...p, laporan: p.laporan.map((l) => {
+    if (Array.isArray(l.kategori)) return l;
+    const lama = l as unknown as Kategori;
+    const kategori = kategoriAwal();
+    return { id: l.id, nama: l.nama, kategori: kategori.map((k, i) => i === 0 ? {
+      ...k, persenHelper: lama.persenHelper, persenPerawatan: lama.persenPerawatan,
+      pemasukan: lama.pemasukan, operasional: lama.operasional,
+    } : k) };
+  }) })) };
+}
 
 export function dataAwal(): LedgerData {
   const mk = (bulan: number, tahun: number): Periode => ({
