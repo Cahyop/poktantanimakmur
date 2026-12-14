@@ -160,5 +160,26 @@
   body { background: white; }
   .print-area { border: 0 !important; box-shadow: none !important; padding: 0 !important; overflow: visible !important; }
   main { max-width: none !important; padding: 0 !important; }
-  @page { size: A4; margin: 14mm; }
+  .report-print-area table { font-size: 10pt !important; }
+  .report-print-area th,
+  .report-print-area td { padding: 4px 5px !important; }
+  .report-print-area .cash-report-table {
+    width: 100% !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+  .report-print-area .cash-report-table thead {
+    display: table-header-group;
+  }
+  .report-print-area .cash-report-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .report-print-area .cash-report-table th,
+  .report-print-area .cash-report-table td {
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+  }
 }

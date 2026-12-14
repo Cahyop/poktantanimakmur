@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
@@ -73,15 +73,36 @@ export function ConfirmDelete({ what, onConfirm, trigger }: { what: string; onCo
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+const formatNominal = (value: string) => {
+  const cleaned = value.replace(/[^\d,]/g, "");
+  const commaIndex = cleaned.indexOf(",");
+  const integer = commaIndex === -1 ? cleaned : cleaned.slice(0, commaIndex);
+  const decimal = commaIndex === -1 ? "" : `,${cleaned.slice(commaIndex + 1).replace(/,/g, "")}`;
+  return `${integer.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}${decimal}`;
+};
+
 function TxForm({ open, onOpenChange, initial, title, onSave }: {
   open: boolean; onOpenChange: (o: boolean) => void; initial: Tx | null; title: string; onSave: (t: Tx) => void;
 }) {
   const [tanggal, setTanggal] = useState(initial?.tanggal ?? today());
   const [ket, setKet] = useState(initial?.keterangan ?? "");
-  const [nom, setNom] = useState(initial ? String(initial.nominal) : "");
+  const [nom, setNom] = useState(initial ? formatNominal(String(initial.nominal).replace(".", ",")) : "");
   const [err, setErr] = useState("");
+  const nominalInput = useRef<HTMLInputElement>(null);
+  const cursorDigits = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (cursorDigits.current === null || !nominalInput.current) return;
+    let position = 0;
+    let digits = 0;
+    while (position < nom.length && digits < cursorDigits.current) {
+      if (/\d/.test(nom[position] ?? "")) digits++;
+      position++;
+    }
+    nominalInput.current.setSelectionRange(position, position);
+    cursorDigits.current = null;
+  }, [nom]);
   const submit = () => {
-    const n = Number(nom);
+    const n = Number(nom.replace(/\./g, "").replace(",", "."));
     if (!tanggal) return setErr("Tanggal wajib diisi.");
     if (!ket.trim()) return setErr("Keterangan wajib diisi.");
     if (nom.trim() === "" || !Number.isFinite(n) || n < 0) return setErr("Nominal harus angka dan tidak boleh negatif.");
@@ -100,7 +121,11 @@ function TxForm({ open, onOpenChange, initial, title, onSave }: {
             <Input value={ket} onChange={(e) => setKet(e.target.value)} className="mt-1" placeholder="Contoh: Solar" />
           </label>
           <label className="block text-sm font-medium">Nominal (Rp)
-            <Input type="number" min={0} step="any" inputMode="numeric" value={nom} onChange={(e) => setNom(e.target.value)} className="mt-1" placeholder="0" />
+            <Input ref={nominalInput} type="text" inputMode="decimal" value={nom} onChange={(e) => {
+              const input = e.currentTarget;
+              cursorDigits.current = (input.value.slice(0, input.selectionStart ?? input.value.length).match(/\d/g) ?? []).length;
+              setNom(formatNominal(input.value));
+            }} className="mt-1" placeholder="0" />
           </label>
           {err && <p className="text-sm text-destructive">{err}</p>}
           <DialogFooter>

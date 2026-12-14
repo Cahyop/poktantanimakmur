@@ -1,23 +1,19 @@
-import { Link, Outlet } from "@tanstack/react-router";
-import { BarChart3, CalendarRange, FileDown, FileText, Layers, Wallet } from "lucide-react";
+import { Link, Outlet, useLocation } from "@tanstack/react-router";
+import { BarChart3, CalendarRange, FileDown, Layers } from "lucide-react";
 import { useLedger } from "@/lib/store";
 import { namaPeriode } from "@/lib/ledger";
+import { Button } from "@/components/ui/button";
 
 const MENU = [
   { to: "/", label: "Dashboard", icon: BarChart3 },
-  { to: "/periode", label: "Periode", icon: CalendarRange },
-  { to: "/laporan", label: "Laporan", icon: FileText },
+  { to: "/periode", label: "Periode & Laporan", icon: CalendarRange },
   { to: "/konsolidasi", label: "Konsolidasi", icon: Layers },
-  { to: "/pengeluaran", label: "Pengeluaran", icon: Wallet },
   { to: "/export", label: "Export", icon: FileDown },
 ] as const;
 
-const FULL: Record<string, string> = {
-  Periode: "Periode Laporan", Laporan: "Laporan Pekerjaan", Pengeluaran: "Pengeluaran Konsolidasi", Export: "Export Konsolidasi",
-};
-
 export function Shell() {
-  const { data, update, ready } = useLedger();
+  const { data, update, ready, loaded, storageError, retryStorage } = useLedger();
+  const hidePeriodeSwitcher = ["/", "/periode", "/konsolidasi"].includes(useLocation().pathname);
   return (
     <div className="min-h-screen bg-background text-foreground md:flex">
       <aside className="no-print hidden w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex md:min-h-screen md:sticky md:top-0 md:h-screen">
@@ -30,34 +26,53 @@ export function Shell() {
             <Link key={m.to} to={m.to} activeOptions={{ exact: m.to === "/" }}
               className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium opacity-80 hover:bg-sidebar-accent hover:opacity-100"
               activeProps={{ className: "bg-sidebar-primary !opacity-100 text-sidebar-primary-foreground" }}>
-              <m.icon className="h-4 w-4" /> {FULL[m.label] ?? m.label}
+              <m.icon className="h-4 w-4" />               {m.label}
             </Link>
           ))}
         </nav>
       </aside>
       <div className="min-w-0 flex-1 pb-24 md:pb-8">
-        <header className="no-print sticky top-0 z-20 border-b bg-card/95 backdrop-blur">
+        <header className={`no-print sticky top-0 z-20 border-b bg-card/95 backdrop-blur ${hidePeriodeSwitcher ? "md:hidden" : ""}`}>
           <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-8">
             <div className="min-w-0 font-bold text-primary md:hidden">CombiLedger</div>
-            <div className="ml-auto flex min-w-0 items-center gap-2">
-              <label htmlFor="pilih-periode" className="hidden text-sm text-muted-foreground sm:block">Periode aktif</label>
-              <select id="pilih-periode" aria-label="Periode aktif"
-                className="min-w-0 rounded-md border bg-background px-3 py-2 text-sm font-medium"
-                value={data.selectedId ?? ""}
-                onChange={(e) => update((d) => ({ ...d, selectedId: e.target.value || null }))}>
-                {data.periode.length === 0 && <option value="">Belum ada periode</option>}
-                {[...data.periode].sort((a, b) => a.tahun - b.tahun || a.bulan - b.bulan).map((p) => (
-                  <option key={p.id} value={p.id}>{namaPeriode(p)}</option>
-                ))}
-              </select>
-            </div>
+            {!hidePeriodeSwitcher && (
+              <div className="ml-auto flex min-w-0 items-center gap-2">
+                <label htmlFor="pilih-periode" className="hidden text-sm text-muted-foreground sm:block">Periode aktif</label>
+                <select id="pilih-periode" aria-label="Periode aktif"
+                  className="min-w-0 rounded-md border bg-background px-3 py-2 text-sm font-medium"
+                  value={data.selectedId ?? ""}
+                  onChange={(e) => update((d) => ({ ...d, selectedId: e.target.value || null }))}>
+                  {data.periode.length === 0 && <option value="">Belum ada periode</option>}
+                  {[...data.periode].sort((a, b) => a.tahun - b.tahun || a.bulan - b.bulan).map((p) => (
+                    <option key={p.id} value={p.id}>{namaPeriode(p)}</option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-6 md:px-8">
-          {ready ? <Outlet /> : <p className="text-muted-foreground">Memuat data…</p>}
+          {!ready ? (
+            <p className="text-muted-foreground">Memuat data…</p>
+          ) : !loaded ? (
+            <div role="alert" className="rounded-xl border border-destructive/40 bg-card p-6 text-center">
+              <p className="mb-3 text-sm text-destructive">{storageError ?? "Data belum dapat dimuat."}</p>
+              <Button variant="outline" onClick={retryStorage}>Coba lagi</Button>
+            </div>
+          ) : (
+            <>
+              {storageError && (
+                <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-card p-4">
+                  <p className="text-sm text-destructive">{storageError}</p>
+                  <Button size="sm" variant="outline" onClick={retryStorage}>Coba lagi</Button>
+                </div>
+              )}
+              <Outlet />
+            </>
+          )}
         </main>
       </div>
-      <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t bg-sidebar text-sidebar-foreground md:hidden">
+      <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-sidebar text-sidebar-foreground md:hidden">
         {MENU.map((m) => (
           <Link key={m.to} to={m.to} activeOptions={{ exact: m.to === "/" }}
             className="flex flex-col items-center gap-1 px-1 py-2 text-[10px] opacity-70"

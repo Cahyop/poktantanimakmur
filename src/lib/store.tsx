@@ -1,10 +1,21 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { dataAwal, migrasiData, type KonsolidasiData, type LedgerData, type Periode } from "./ledger";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { dataAwal, type KonsolidasiData, type KonsolidasiKartu, type LedgerData, type Periode } from "./ledger";
+import { localStorageLedgerRepository, type LedgerRepository } from "./ledger-repository";
 
-const KEY = "combiledger:v1";
+const kartuAwal: KonsolidasiKartu = {
+  id: "loading",
+  nama: "Konsolidasi A",
+  laporanTerpilih: [],
+  saldoTahunLaluManual: 0,
+  biayaOperasional: [],
+  perawatanCombi: [],
+};
 type Ctx = {
   data: LedgerData;
   ready: boolean;
+  loaded: boolean;
+  storageError: string | null;
+  retryStorage: () => void;
   update: (fn: (d: LedgerData) => LedgerData) => void;
   updatePeriode: (id: string, fn: (p: Periode) => Periode) => void;
   updateKonsolidasi: (fn: (k: KonsolidasiData) => KonsolidasiData) => void;
@@ -12,24 +23,62 @@ type Ctx = {
 };
 const LedgerCtx = createContext<Ctx | null>(null);
 
-export function LedgerProvider({ children }: { children: ReactNode }) {
+export function LedgerProvider({
+  children,
+  repository = localStorageLedgerRepository,
+}: {
+  children: ReactNode;
+  repository?: LedgerRepository;
+}) {
   const [data, setData] = useState<LedgerData>({ periode: [], selectedId: null,
-    konsolidasi: { laporanTerpilih: [], saldoTahunLaluManual: 0, biayaOperasional: [], perawatanCombi: [] } });
+    konsolidasi: { ...kartuAwal, kartu: [kartuAwal] } });
   const [ready, setReady] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [saveAttempt, setSaveAttempt] = useState(0);
+  const saveQueue = useRef(Promise.resolve());
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(KEY);
-      setData(raw ? migrasiData(JSON.parse(raw) as LedgerData) : dataAwal());
-    } catch {
-      setData(dataAwal());
-    }
-    setReady(true);
-  }, []);
+    let cancelled = false;
+    setReady(false);
+    setLoaded(false);
+    setStorageError(null);
+    const load = async () => {
+      try {
+        const saved = await repository.load();
+        if (cancelled) return;
+        setData(saved ?? dataAwal());
+        setLoaded(true);
+      } catch (error) {
+        console.error("Gagal memuat data Ledger dari penyimpanan.", error);
+        if (!cancelled) setStorageError("Data gagal dimuat dari penyimpanan. Data tidak diubah; silakan coba lagi.");
+      } finally {
+        if (!cancelled) setReady(true);
+      }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [repository, loadAttempt]);
 
   useEffect(() => {
-    if (ready) localStorage.setItem(KEY, JSON.stringify(data));
-  }, [data, ready]);
+    if (!ready || !loaded) return;
+    const snapshot = data;
+    const save = saveQueue.current.catch(() => undefined).then(() => repository.save(snapshot));
+    saveQueue.current = save;
+    void save.then(
+      () => setStorageError(null),
+      (error: unknown) => {
+        console.error("Gagal menyimpan data Ledger.", error);
+        setStorageError("Data gagal disimpan. Perubahan terakhir belum terjamin tersimpan; silakan coba lagi.");
+      },
+    );
+  }, [data, ready, loaded, repository, saveAttempt]);
+
+  const retryStorage = useCallback(() => {
+    if (loaded) setSaveAttempt((attempt) => attempt + 1);
+    else setLoadAttempt((attempt) => attempt + 1);
+  }, [loaded]);
 
   const update = useCallback((fn: (d: LedgerData) => LedgerData) => setData(fn), []);
   const updatePeriode = useCallback(
@@ -38,13 +87,27 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     [],
   );
   const updateKonsolidasi = useCallback(
-    (fn: (k: KonsolidasiData) => KonsolidasiData) => setData((d) => ({ ...d, konsolidasi: fn(d.konsolidasi) })),
+    (fn: (k: KonsolidasiData) => KonsolidasiData) => setData((d) => {
+      const konsolidasi = fn(d.konsolidasi);
+      const aktif: KonsolidasiKartu = {
+        id: konsolidasi.id,
+        nama: konsolidasi.nama,
+        laporanTerpilih: konsolidasi.laporanTerpilih,
+        saldoTahunLaluManual: konsolidasi.saldoTahunLaluManual,
+        biayaOperasional: konsolidasi.biayaOperasional,
+        perawatanCombi: konsolidasi.perawatanCombi,
+      };
+      const kartu = konsolidasi.kartu.some((item) => item.id === aktif.id)
+        ? konsolidasi.kartu.map((item) => item.id === aktif.id ? aktif : item)
+        : [...konsolidasi.kartu, aktif];
+      return { ...d, konsolidasi: { ...konsolidasi, kartu } };
+    }),
     [],
   );
   const selected = data.periode.find((p) => p.id === data.selectedId) ?? null;
 
   return (
-    <LedgerCtx.Provider value={{ data, ready, update, updatePeriode, updateKonsolidasi, selected }}>
+    <LedgerCtx.Provider value={{ data, ready, loaded, storageError, retryStorage, update, updatePeriode, updateKonsolidasi, selected }}>
       {children}
     </LedgerCtx.Provider>
   );

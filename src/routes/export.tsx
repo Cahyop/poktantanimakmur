@@ -1,31 +1,50 @@
+import { Fragment } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { FileSpreadsheet, Printer } from "lucide-react";
-import { NeedPeriode, PageTitle } from "@/components/common";
+import { PageTitle } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { hitungKonsolidasi, namaPeriode, rupiah, type Tx } from "@/lib/ledger";
-import { konsolidasiToCsv } from "@/lib/csv";
+import { hitungArusKas, hitungKategori, hitungKonsolidasi, hitungKonsolidasiArusKas, hitungPeriode, namaPeriode, rupiah, type Tx } from "@/lib/ledger";
+import { konsolidasiToCsv, reportCashGroups, reportToCsv, type ConsolidationRecapType, type ReportFormat, type ReportType } from "@/lib/csv";
 import { useLedger } from "@/lib/store";
 
 export const Route = createFileRoute("/export")({
-  head: () => ({ meta: [{ title: "Export Konsolidasi — CombiLedger" },
+  head: () => ({ meta: [{ title: "Export — CombiLedger" },
     { name: "description", content: "Cetak dan ekspor rekap laporan terpilih, Biaya Operasional, dan Khusus Perawatan Combi." },
-    { property: "og:title", content: "Export Konsolidasi — CombiLedger" },
+    { property: "og:title", content: "Export — CombiLedger" },
     { property: "og:description", content: "Cetak dan ekspor rekap laporan terpilih, Biaya Operasional, dan Khusus Perawatan Combi." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
-  component: () => <NeedPeriode><ExportPage /></NeedPeriode>,
+  component: ExportPage,
 });
 
 const tgl = (s: string) => new Date(s).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
+type ExportMode = "detail" | "rekap-operasional" | "detail-rekap-operasional" | "rekap-perawatan" | "detail-rekap-perawatan";
 
-function TxPrint({ title, txs }: { title: string; txs: Tx[] }) {
+function RupiahText({ value }: { value: number }) {
+  const formatted = rupiah(value);
+  const prefix = formatted.startsWith("-") ? "-Rp" : "Rp";
+  return (
+    <span className="flex w-full items-center justify-between gap-1 whitespace-nowrap tabular-nums">
+      <span>{prefix}</span>
+      <span className="text-right">{formatted.slice(prefix.length).trim()}</span>
+    </span>
+  );
+}
+
+function RupiahOrEmpty({ value }: { value: number }) {
+  return value === 0 ? null : <RupiahText value={value} />;
+}
+
+function TxPrint({ title, txs, showDate = true, showSequence = true }: { title: string; txs: Tx[]; showDate?: boolean; showSequence?: boolean }) {
+  const columns = (showSequence ? 1 : 0) + (showDate ? 1 : 0) + 2;
   return (
     <table className="mb-3 w-full border-collapse text-xs">
-      <thead><tr className="bg-muted"><th className="border p-1.5 text-left" colSpan={3}>{title}</th></tr>
-        <tr><th className="border p-1.5 text-left">Tanggal</th><th className="border p-1.5 text-left">Keterangan</th><th className="border p-1.5 text-right">Nominal</th></tr></thead>
+      <thead><tr className="bg-muted"><th className="border p-1.5 text-left" colSpan={columns}>{title}</th></tr>
+        <tr>{showSequence && <th className="border p-1.5 text-left">No.</th>}{showDate && <th className="border p-1.5 text-left">Tanggal</th>}<th className="border p-1.5 text-left">Keterangan</th><th className="border p-1.5 text-left">Nominal</th></tr></thead>
       <tbody>
-        {txs.length === 0 && <tr><td className="border p-1.5 text-muted-foreground" colSpan={3}>Tidak ada data</td></tr>}
-        {txs.map((t) => <tr key={t.id}><td className="border p-1.5">{tgl(t.tanggal)}</td><td className="border p-1.5">{t.keterangan}</td><td className="border p-1.5 text-right">{rupiah(t.nominal)}</td></tr>)}
-        <tr className="font-semibold"><td className="border p-1.5" colSpan={2}>Total</td><td className="border p-1.5 text-right">{rupiah(txs.reduce((a, t) => a + t.nominal, 0))}</td></tr>
+        {txs.length === 0 && <tr><td className="border p-1.5 text-muted-foreground" colSpan={columns}>Tidak ada data</td></tr>}
+        {txs.map((t, i) => <tr key={t.id}>{showSequence && <td className="border p-1.5">{i + 1}</td>}{showDate && <td className="border p-1.5">{tgl(t.tanggal)}</td>}<td className="border p-1.5">{t.keterangan}</td><td className="border p-1.5"><RupiahText value={t.nominal} /></td></tr>)}
+        <tr className="font-semibold"><td className="border p-1.5" colSpan={columns - 1}>Total</td><td className="border p-1.5"><RupiahText value={txs.reduce((a, t) => a + t.nominal, 0)} /></td></tr>
       </tbody>
     </table>
   );
@@ -34,69 +53,422 @@ function TxPrint({ title, txs }: { title: string; txs: Tx[] }) {
 function Rows({ rows }: { rows: [string, number, boolean?][] }) {
   return (
     <table className="mb-3 w-full border-collapse text-xs"><tbody>
-      {rows.map(([k, v, b]) => <tr key={k} className={b ? "bg-muted font-bold" : ""}><td className="border p-1.5">{k}</td><td className="border p-1.5 text-right">{rupiah(v)}</td></tr>)}
+      {rows.map(([k, v, b]) => <tr key={k} className={b ? "bg-muted font-bold" : ""}><td className="border p-1.5">{k}</td><td className="border p-1.5"><RupiahText value={v} /></td></tr>)}
     </tbody></table>
+  );
+}
+
+type ConsolidationCashFlow = ReturnType<typeof hitungKonsolidasiArusKas>;
+
+function ConsolidationCashPrint({ flow, showDate }: { flow: ConsolidationCashFlow; showDate: boolean }) {
+  const columnCount = showDate ? 6 : 5;
+  return (
+    <table className="cash-report-table mb-3 w-full table-fixed border-collapse text-xs">
+      <colgroup>
+        <col style={{ width: "5%" }} />
+        {showDate && <col style={{ width: "13%" }} />}
+        <col style={{ width: showDate ? "32%" : "45%" }} />
+        <col style={{ width: "16.66%" }} />
+        <col style={{ width: "16.66%" }} />
+        <col style={{ width: "16.66%" }} />
+      </colgroup>
+      <thead><tr className="bg-muted">
+        <th className="border p-1.5 text-center">No.</th>
+        {showDate && <th className="border p-1.5 text-left">Tanggal</th>}
+        <th className="border p-1.5 text-left">Keterangan</th>
+        <th className="border p-1.5 text-left">Pemasukan</th>
+        <th className="border p-1.5 text-left">Pengeluaran</th>
+        <th className="border p-1.5 text-left">Saldo</th>
+      </tr></thead>
+      <tbody>
+        {flow.saldoAwal !== 0 && (
+          <tr className="font-semibold">
+            <td className="border p-1.5"></td>
+            {showDate && <td className="border p-1.5"></td>}
+            <td className="border p-1.5">{flow.labelSaldoAwal}</td>
+            <td className="border p-1.5"></td>
+            <td className="border p-1.5"></td>
+            <td className="border p-1.5"><RupiahText value={flow.saldoAwal} /></td>
+          </tr>
+        )}
+        {flow.rows.map((entry, i) => (
+          <Fragment key={`${entry.id}-${i}`}>
+            {(i === 0 || flow.rows[i - 1]?.kelompok !== entry.kelompok) && (
+              <tr className="border-t-2 border-primary/30 bg-muted font-semibold">
+                <td className="border p-1.5" colSpan={showDate ? 2 : 1}></td>
+                <td className="border p-1.5" colSpan={columnCount - (showDate ? 2 : 1)}>{entry.kelompok}</td>
+              </tr>
+            )}
+            <tr>
+              <td className="border p-1.5 text-center">{entry.nomor}</td>
+              {showDate && <td className="border p-1.5">{entry.tanggal ? tgl(entry.tanggal) : ""}</td>}
+              <td className="break-words border p-1.5">{entry.keterangan}</td>
+              <td className="border p-1.5">{entry.pemasukan ? <RupiahText value={entry.pemasukan} /> : ""}</td>
+              <td className="border p-1.5">{entry.pengeluaran ? <RupiahText value={entry.pengeluaran} /> : ""}</td>
+              <td className="border p-1.5"></td>
+            </tr>
+          </Fragment>
+        ))}
+        <tr className="border-t-2 font-semibold">
+          <td className="border p-1.5" colSpan={showDate ? 3 : 2}>Jumlah</td>
+          <td className="border p-1.5"><RupiahOrEmpty value={flow.totalPemasukan} /></td>
+          <td className="border p-1.5"><RupiahOrEmpty value={flow.totalPengeluaran} /></td>
+          <td className="border p-1.5"><RupiahOrEmpty value={flow.saldoPerubahan} /></td>
+        </tr>
+        <tr className="font-bold">
+          <td className="border p-1.5" colSpan={showDate ? 5 : 4}>Saldo Akhir</td>
+          <td className="border p-1.5"><RupiahText value={flow.saldoAkhir} /></td>
+        </tr>
+      </tbody>
+    </table>
   );
 }
 
 function ExportPage() {
   const { data } = useLedger();
-  const r = hitungKonsolidasi(data);
+  const periodeList = [...data.periode].sort((a, b) => a.tahun - b.tahun || a.bulan - b.bulan);
+  const [exportMode, setExportMode] = useState<ExportMode>("detail");
+  const [periodeId, setPeriodeId] = useState(data.selectedId ?? periodeList[0]?.id ?? "");
+  const [reportType, setReportType] = useState<ReportType>("periode");
+  const [format, setFormat] = useState<ReportFormat>("detail");
+  const [showDate, setShowDate] = useState(true);
+  const [paperSize, setPaperSize] = useState<"a4" | "f4">("a4");
+  const [reportSelection, setReportSelection] = useState<string[] | null>(null);
+  const periode = periodeList.find((p) => p.id === periodeId) ?? periodeList[0] ?? null;
+  const r = periode ? hitungPeriode(periode) : null;
+  const rekap = hitungKonsolidasi(data);
+  const laporanTersedia = periodeList.flatMap((p) => p.laporan.map((laporan) => ({ periode: p, laporan })));
+  const semuaLaporanId = laporanTersedia.map(({ laporan }) => laporan.id);
+  const laporanIdDipilih = (reportSelection ?? semuaLaporanId).filter((id) => semuaLaporanId.includes(id));
+  const idLaporanSet = new Set(laporanIdDipilih);
+  const laporanDipilih = laporanTersedia.filter(({ laporan }) => idLaporanSet.has(laporan.id));
+  const periodeDipilih = [...new Set(laporanDipilih.map(({ periode: p }) => namaPeriode(p)))];
+  const toggleLaporan = (id: string) => setReportSelection((current) => {
+    const dipilih = current ?? semuaLaporanId;
+    return dipilih.includes(id) ? dipilih.filter((item) => item !== id) : [...dipilih, id];
+  });
+
   const csv = () => {
-    const blob = new Blob(["\uFEFF" + konsolidasiToCsv(data)], { type: "text/csv;charset=utf-8" });
+    if (!canExport) return;
+    const csvContent = exportMode === "detail"
+      ? reportToCsv(data, reportType === "periode" ? periode : null, reportType, format, showDate, laporanIdDipilih)
+      : konsolidasiToCsv(data, includeDetails, showDate, recapType, format);
+    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "CombiLedger-Konsolidasi.csv";
+    a.download = exportMode === "detail"
+      ? `CombiLedger-${reportType}${reportType === "periode" && periode ? `-${periode.bulan}-${periode.tahun}` : ""}.csv`
+      : `CombiLedger-${data.konsolidasi.nama.trim() || "Konsolidasi"}-${recapType}.csv`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
+
+  const reportTitle = reportType === "periode" ? "Laporan Periode" : reportType === "operasional" ? "Laporan Operasional" : "Laporan Perawatan";
+  const singleReportName = reportType === "periode" && periode?.laporan.length === 1 ? periode.laporan[0]?.nama : null;
+  const isConsolidationExport = exportMode !== "detail";
+  const recapType: ConsolidationRecapType = exportMode.includes("perawatan") ? "perawatan" : "operasional";
+  const includeDetails = exportMode.startsWith("detail-rekap");
+  const consolidationCashFlow = isConsolidationExport ? hitungKonsolidasiArusKas(data, recapType) : null;
+  const documentTitle = isConsolidationExport
+    ? `CombiLedger — ${data.konsolidasi.nama.trim() || "Konsolidasi"}`
+    : `CombiLedger — ${singleReportName ?? reportTitle}`;
+  const documentSubtitle = isConsolidationExport
+    ? recapType === "operasional" ? "Rekap Operasional / Saldo Umum" : "Rekap Perawatan"
+    : reportType === "periode"
+      ? `${reportTitle}${periode ? ` · ${namaPeriode(periode)}` : ""}`
+      : `${reportTitle} · ${laporanDipilih.length} laporan dari ${periodeDipilih.length} periode`;
+
+  const cashGroups = reportCashGroups(data, reportType === "periode" ? periode : null, reportType, laporanIdDipilih);
+  const cashEntryCount = cashGroups.reduce((total, group) => total + group.entries.length, 0);
+  const cashEntries = cashGroups.flatMap((group) => group.entries);
+  const cashFlow = hitungArusKas(cashEntries);
+  const canExport = isConsolidationExport
+    ? rekap.per.length > 0
+    : reportType === "periode" ? periode !== null : laporanDipilih.length > 0;
+
   return (
     <>
       <div className="no-print">
-        <PageTitle title="Export Konsolidasi" sub={`${r.per.length} laporan terpilih dari seluruh periode`} />
-        <div className="mb-6 flex flex-wrap gap-2">
-          <Button onClick={() => window.print()}><Printer className="h-4 w-4" /> Export PDF / Cetak</Button>
-          <Button variant="outline" onClick={csv}><FileSpreadsheet className="h-4 w-4" /> Export Excel (CSV)</Button>
+        <PageTitle title="Export Laporan" sub="Pilih export detail atau rekap konsolidasi." />
+        <div className="mb-5 grid gap-3 rounded-xl border bg-card p-4 shadow-xs md:grid-cols-2 lg:grid-cols-6">
+          <label className="text-sm font-medium">Jenis export
+            <select className="mt-1 block w-full rounded-md border bg-background px-3 py-2" value={exportMode} onChange={(e) => setExportMode(e.target.value as ExportMode)}>
+              <option value="detail">Laporan Detail</option>
+              <option value="rekap-operasional">Rekap Operasional / Saldo Umum</option>
+              <option value="detail-rekap-operasional">Detail + Rekap Operasional</option>
+              <option value="rekap-perawatan">Rekap Perawatan</option>
+              <option value="detail-rekap-perawatan">Detail + Rekap Perawatan</option>
+            </select>
+          </label>
+          {exportMode === "detail" && <label className="text-sm font-medium">Jenis laporan
+            <select className="mt-1 block w-full rounded-md border bg-background px-3 py-2" value={reportType} onChange={(e) => setReportType(e.target.value as ReportType)}>
+              <option value="periode">Laporan Periode</option>
+              <option value="operasional">Laporan Operasional</option>
+              <option value="perawatan">Laporan Perawatan</option>
+            </select>
+          </label>}
+          {exportMode === "detail" && reportType === "periode" && <label className="text-sm font-medium">Periode
+            <select className="mt-1 block w-full rounded-md border bg-background px-3 py-2" value={periode?.id ?? ""} onChange={(e) => setPeriodeId(e.target.value)}>
+              {periodeList.length === 0 && <option value="">Belum ada periode</option>}
+              {periodeList.map((p) => <option key={p.id} value={p.id}>{namaPeriode(p)}</option>)}
+            </select>
+          </label>}
+          {(exportMode === "detail" || isConsolidationExport) && <label className="text-sm font-medium">
+            {isConsolidationExport ? "Format rekap" : "Format"}
+            <select className="mt-1 block w-full rounded-md border bg-background px-3 py-2" value={format} onChange={(e) => setFormat(e.target.value as ReportFormat)}>
+              <option value="detail">Format Ringkasan</option>
+              <option value="kas">Format Kas</option>
+            </select>
+          </label>}
+          <label className="text-sm font-medium">Ukuran kertas
+            <select className="mt-1 block w-full rounded-md border bg-background px-3 py-2" value={paperSize} onChange={(e) => setPaperSize(e.target.value as "a4" | "f4")}>
+              <option value="a4">A4 (21 × 29,7 cm)</option>
+              <option value="f4">F4 / Folio (21 × 33 cm)</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2 self-end rounded-md border px-3 py-2 text-sm font-medium">
+            <input type="checkbox" className="h-4 w-4 accent-primary" checked={showDate} onChange={(e) => setShowDate(e.target.checked)} />
+            Tampilkan tanggal
+          </label>
         </div>
-        <p className="mb-2 text-sm text-muted-foreground">Dokumen mengikuti pilihan di menu Konsolidasi. Pada dialog cetak, pilih “Simpan sebagai PDF”.</p>
+        {exportMode === "detail" && reportType !== "periode" && (
+          <section className="mb-5 rounded-xl border bg-card shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
+              <div>
+                <h2 className="font-semibold">Laporan yang disertakan</h2>
+                <p className="text-sm text-muted-foreground">{laporanDipilih.length} dari {laporanTersedia.length} laporan dipilih</p>
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" disabled={laporanDipilih.length === laporanTersedia.length}
+                  onClick={() => setReportSelection(semuaLaporanId)}>Pilih semua</Button>
+                <Button size="sm" variant="outline" disabled={laporanDipilih.length === 0}
+                  onClick={() => setReportSelection([])}>Kosongkan</Button>
+              </div>
+            </div>
+            {laporanTersedia.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Belum ada laporan untuk dipilih.</p> : (
+              <div className="grid gap-5 p-4 md:grid-cols-2">
+                {periodeList.map((p) => (
+                  <fieldset key={p.id} className="min-w-0">
+                    <legend className="mb-2 font-semibold text-primary">{namaPeriode(p)}</legend>
+                    {p.laporan.length === 0 ? <p className="text-sm text-muted-foreground">Tidak ada laporan.</p> : (
+                      <ul className="space-y-2">
+                        {p.laporan.map((laporan) => (
+                          <li key={laporan.id}>
+                            <label className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 ${idLaporanSet.has(laporan.id) ? "bg-accent" : "bg-background"}`}>
+                              <input type="checkbox" className="h-4 w-4 accent-primary" checked={idLaporanSet.has(laporan.id)}
+                                aria-label={`Sertakan ${laporan.nama} ${namaPeriode(p)}`} onChange={() => toggleLaporan(laporan.id)} />
+                              <span className="min-w-0 truncate text-sm font-medium">{laporan.nama}</span>
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </fieldset>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+        <div className="mb-6 flex flex-wrap gap-2">
+          <Button disabled={!canExport} onClick={() => window.print()}><Printer className="h-4 w-4" /> Export PDF / Cetak</Button>
+          <Button variant="outline" disabled={!canExport} onClick={csv}><FileSpreadsheet className="h-4 w-4" /> Export Excel (CSV)</Button>
+        </div>
+        <p className="mb-2 text-sm text-muted-foreground">
+          {isConsolidationExport
+            ? `${documentSubtitle} mengikuti nama dan ${rekap.per.length} laporan terpilih di menu Konsolidasi.`
+            : "Pada dialog cetak, pilih “Simpan sebagai PDF”. Setiap baris format Kas diberi nomor urut otomatis."}
+        </p>
       </div>
-      <article className="print-area overflow-x-auto rounded-xl border bg-card p-6 shadow-xs">
-        <header className="mb-4 border-b-2 border-primary pb-3">
-          <h1 className="text-xl font-bold text-primary">CombiLedger — Konsolidasi Laporan Keuangan Combi</h1>
-          <p className="text-sm">Dicetak {new Date().toLocaleDateString("id-ID", { dateStyle: "long" })} · {r.per.length} laporan terpilih</p>
+      <style>{`@page {
+        size: ${paperSize === "f4" ? "210mm 330mm" : "A4"};
+        margin: 8mm;
+        @bottom-center {
+          content: "Halaman " counter(page) " dari " counter(pages);
+          color: #666;
+          font-size: 8pt;
+        }
+      }`}</style>
+      <article className="print-area report-print-area overflow-x-auto rounded-xl border bg-card p-6 shadow-xs">
+        <header className="mb-4 border-b-2 border-primary pb-3 text-center">
+          <h1 className="text-2xl font-bold text-primary">{documentTitle}</h1>
+          <p className="mt-1 text-base font-medium">{documentSubtitle}</p>
+          {isConsolidationExport && rekap.per.length > 0 && (
+            <p className="mx-auto mt-1 max-w-4xl text-sm">
+              {rekap.per.map(({ periode: p, laporan }) => `${laporan.nama} — ${namaPeriode(p)}`).join(" · ")}
+            </p>
+          )}
+          <p className="mt-1 text-xs text-muted-foreground">Dicetak {new Date().toLocaleDateString("id-ID", { dateStyle: "long" })}</p>
         </header>
-        {r.per.length === 0 && <p className="mb-5 text-sm">Belum ada laporan yang dipilih untuk konsolidasi.</p>}
-        {r.per.map(({ periode: p, laporan: l, hasil: h }) => (
-          <section key={l.id} className="mb-5">
-            <h2 className="mb-2 font-bold">{l.nama} <span className="font-normal">— {namaPeriode(p)}</span></h2>
-            {h.kategori.map(({ kategori: k, hasil: kh }) => (
-              <section key={k.id} className="mb-4 break-inside-avoid-page">
-                <h3 className="mb-2 font-semibold">{k.nama} <span className="text-xs font-normal text-muted-foreground">(Helper {k.persenHelper}% · Perawatan {k.persenPerawatan}%)</span></h3>
-                <TxPrint title="Pemasukan" txs={k.pemasukan} />
-                <TxPrint title="Biaya Operasional Kategori" txs={k.operasional} />
-                <Rows rows={[["Gross", kh.gross], ["Biaya Operasional Kategori", kh.operasional], ["Helper", kh.helper], ["After", kh.after, true], ["Perawatan", kh.perawatan], ["Saldo Akhir Kategori", kh.saldoAkhir, true]]} />
+        {exportMode === "detail" && reportType === "periode" && !periode && <p className="text-sm">Belum ada periode.</p>}
+        {exportMode === "detail" && reportType !== "periode" && laporanDipilih.length === 0 && <p className="text-sm text-muted-foreground">Pilih laporan yang ingin disertakan.</p>}
+        {isConsolidationExport && rekap.per.length === 0 && <p className="text-sm text-muted-foreground">Pilih laporan di menu Konsolidasi untuk membuat rekap.</p>}
+        {exportMode === "detail" && format === "kas" && (
+          <table className="cash-report-table w-full table-fixed border-collapse text-xs">
+            <colgroup>
+              <col style={{ width: "7%" }} />
+              {showDate && <col style={{ width: "14%" }} />}
+              <col style={{ width: showDate ? "34%" : "48%" }} />
+              <col style={{ width: "15%" }} />
+              <col style={{ width: "15%" }} />
+              <col style={{ width: "15%" }} />
+            </colgroup>
+            <thead><tr className="bg-muted">
+              <th className="border p-1.5 text-left">No.</th>
+              {showDate && <th className="border p-1.5 text-left">Tanggal</th>}
+              <th className="border p-1.5 text-left">Keterangan</th>
+              <th className="border p-1.5 text-left">Pemasukan</th>
+              <th className="border p-1.5 text-left">Pengeluaran</th>
+              <th className="border p-1.5 text-left">Saldo</th>
+            </tr></thead>
+            <tbody>
+              {cashEntryCount === 0 && <tr><td className="border p-2 text-muted-foreground" colSpan={showDate ? 6 : 5}>Tidak ada data</td></tr>}
+              {cashGroups.map((group) => {
+                let nomor = 0;
+                return (
+                  <Fragment key={group.id}>
+                    <tr className="border-t-2 border-primary/30 bg-muted font-semibold">
+                      <td className="border p-1.5" colSpan={showDate ? 6 : 5}>{group.nama}</td>
+                    </tr>
+                    {group.entries.filter((entry) => entry.jenis !== "perawatan").map((entry) => {
+                      const nomorBaris = entry.jenis === "transaksi" ? ++nomor : "";
+                      return <tr key={`${group.id}-${entry.id}`}>
+                        <td className="border p-1.5 text-center">{nomorBaris}</td>
+                        {showDate && <td className="border p-1.5">{entry.tanggal ? tgl(entry.tanggal) : ""}</td>}
+                        <td className={`break-words border p-1.5 ${entry.jenis === "transaksi" && entry.pengeluaran > 0 ? "pl-6" : ""}`}>{entry.keterangan}</td>
+                        <td className="border p-1.5">{entry.pemasukan ? <RupiahText value={entry.pemasukan} /> : ""}</td>
+                        <td className="border p-1.5">{entry.pengeluaran ? <RupiahText value={entry.pengeluaran} /> : ""}</td>
+                        <td className="whitespace-nowrap border p-1.5 text-left"></td>
+                      </tr>;
+                    })}
+                    <tr className="border-t font-semibold">
+                      <td className="border p-1.5" colSpan={showDate ? 3 : 2}>Jumlah</td>
+                      <td className="border p-1.5"><RupiahText value={group.subtotal.pemasukan} /></td>
+                      <td className="border p-1.5"><RupiahText value={group.subtotal.pengeluaran} /></td>
+                      <td className="border p-1.5"><RupiahText value={group.subtotal.saldo} /></td>
+                    </tr>
+                    {group.entries.filter((entry) => entry.jenis === "perawatan").map((entry) => (
+                      <Fragment key={`${group.id}-${entry.id}`}>
+                        <tr>
+                          <td className="border p-1.5"></td>
+                          {showDate && <td className="border p-1.5"></td>}
+                          <td className="border p-1.5">{entry.keterangan}</td>
+                          <td className="border p-1.5 text-left"></td>
+                          <td className="border p-1.5"><RupiahText value={entry.pengeluaran} /></td>
+                          <td className="border p-1.5 text-left"></td>
+                        </tr>
+                        <tr className="font-bold">
+                          <td className="border p-1.5" colSpan={showDate ? 5 : 4}>Saldo Akhir</td>
+                          <td className="border p-1.5"><RupiahText value={group.saldoAkhir} /></td>
+                        </tr>
+                      </Fragment>
+                    ))}
+                  </Fragment>
+                );
+              })}
+              {cashEntryCount > 0 && cashGroups.length > 1 && <tr className="border-t-2 font-bold"><td className="border p-1.5" colSpan={showDate ? 3 : 2}>TOTAL LAPORAN</td><td className="border p-1.5"><RupiahText value={cashFlow.totalPemasukan} /></td><td className="border p-1.5"><RupiahText value={cashFlow.totalPengeluaran} /></td><td className="border p-1.5"><RupiahText value={cashFlow.saldoAkhir} /></td></tr>}
+            </tbody>
+          </table>
+        )}
+        {exportMode === "detail" && periode && format === "detail" && reportType === "periode" && r && (
+          r.per.map(({ laporan: l, hasil: h }) => (
+            <section key={l.id} className="mb-5">
+              <h2 className="mb-2 font-bold">{l.nama}</h2>
+              {h.kategori.map(({ kategori: k, hasil: kh }) => (
+                <section key={k.id} className="mb-4 break-inside-avoid-page">
+                  <h3 className="mb-2 font-semibold">{k.nama} <span className="text-xs font-normal text-muted-foreground">(Helper {k.persenHelper}% · Perawatan {k.persenPerawatan}%)</span></h3>
+                  <TxPrint title="Pemasukan" txs={k.pemasukan} showDate={showDate} />
+                  <TxPrint title="Biaya Operasional Kategori" txs={k.operasional} showDate={showDate} />
+                  <Rows rows={[["Gross", kh.gross], ["Biaya Operasional Kategori", kh.operasional], ["Helper", kh.helper], ["After", kh.after, true], ["Perawatan", kh.perawatan], ["Saldo Akhir Kategori", kh.saldoAkhir, true]]} />
+                </section>
+              ))}
+              <h3 className="mb-2 font-semibold">Total {l.nama}</h3>
+              <Rows rows={[["Gross", h.gross], ["Biaya Operasional Kategori", h.operasional], ["Helper", h.helper], ["After", h.after, true], ["Perawatan", h.perawatan], ["Saldo Akhir Laporan", h.saldoAkhir, true]]} />
+            </section>
+          ))
+        )}
+        {exportMode === "detail" && format === "detail" && reportType === "operasional" && (
+          laporanDipilih.map(({ periode: p, laporan: l }) => (
+            <section key={l.id} className="mb-5 break-inside-avoid-page">
+              <h2 className="mb-2 font-bold">{l.nama} <span className="font-normal">— {namaPeriode(p)}</span></h2>
+              {l.kategori.map((k) => (
+                <div key={k.id}>
+                  <h3 className="mb-2 font-semibold">{k.nama}</h3>
+                  <TxPrint title="Pemasukan" txs={k.pemasukan} showDate={showDate} />
+                  <TxPrint title="Biaya Operasional" txs={k.operasional} showDate={showDate} />
+                </div>
+              ))}
+            </section>
+          ))
+        )}
+        {exportMode === "detail" && format === "detail" && reportType === "perawatan" && (
+          laporanDipilih.map(({ periode: p, laporan: l }) => (
+            <section key={l.id} className="mb-5 break-inside-avoid-page">
+              <h2 className="mb-2 font-bold">{l.nama} <span className="font-normal">— {namaPeriode(p)}</span></h2>
+              <Rows rows={l.kategori.map((k) => [`Dana Perawatan ${k.nama}`, hitungKategori(k).perawatan])} />
+            </section>
+          ))
+        )}
+        {includeDetails && rekap.per.map(({ periode: p, laporan, hasil }) => (
+          <section key={laporan.id} className="mb-6 break-inside-avoid-page">
+            <h2 className="mb-3 text-lg font-bold">{laporan.nama} <span className="font-normal">— {namaPeriode(p)}</span></h2>
+            {hasil.kategori.map(({ kategori, hasil: kh }) => (
+              <section key={kategori.id} className="mb-4">
+                <h3 className="mb-2 font-semibold">{kategori.nama}</h3>
+                <TxPrint title="Pemasukan" txs={kategori.pemasukan} showDate={showDate} />
+                <TxPrint title="Biaya Operasional Kategori" txs={kategori.operasional} showDate={showDate} />
+                <Rows rows={[
+                  ["Gross", kh.gross], ["Biaya Operasional Kategori", kh.operasional], ["Helper", kh.helper],
+                  ["After", kh.after, true], ["Perawatan", kh.perawatan], ["Saldo Akhir Kategori", kh.saldoAkhir, true],
+                ]} />
               </section>
             ))}
-            <h3 className="mb-2 font-semibold">Total {l.nama}</h3>
-            <Rows rows={[["Gross", h.gross], ["Biaya Operasional Kategori", h.operasional], ["Helper", h.helper], ["After", h.after, true], ["Perawatan", h.perawatan], ["Saldo Akhir Laporan", h.saldoAkhir, true]]} />
+            <Rows rows={[
+              ["Gross Laporan", hasil.gross], ["Biaya Operasional Kategori", hasil.operasional],
+              ["Helper", hasil.helper], ["Perawatan", hasil.perawatan], ["Saldo Akhir Laporan", hasil.saldoAkhir, true],
+            ]} />
           </section>
         ))}
-        <section className="mb-5 break-inside-avoid-page">
-          <h2 className="mb-2 font-bold">Saldo Umum</h2>
-          <Rows rows={[["Saldo Tahun Lalu", r.saldoTahunLalu],
-            ...r.per.map(({ periode: p, laporan, hasil }) => [`Saldo akhir ${laporan.nama} — ${namaPeriode(p)}`, hasil.saldoAkhir] as [string, number]),
-            ["Saldo Laporan Periode", r.saldoLaporanPeriode, true]]} />
-          <TxPrint title="Biaya Operasional" txs={data.konsolidasi.biayaOperasional} />
-          <Rows rows={[["Saldo Tahun Lalu + Saldo Laporan Periode − Biaya Operasional", r.saldoAkhir, true]]} />
-        </section>
-        <section className="break-inside-avoid-page">
-          <h2 className="mb-2 font-bold">Khusus Perawatan Combi</h2>
-          <Rows rows={[...r.rincianPerawatan.map(({ periode: p, laporan, kategori, nominal }) =>
-            [`${laporan.nama} — ${kategori.nama} — ${namaPeriode(p)}`, nominal] as [string, number]),
-            ["Total Dana Perawatan", r.totalPerawatanCombi, true]]} />
-          <TxPrint title="Pengeluaran Khusus Perawatan Combi" txs={data.konsolidasi.perawatanCombi} />
-          <Rows rows={[["Saldo Akhir Khusus Perawatan", r.saldoAkhirPerawatan, true]]} />
-        </section>
+        {isConsolidationExport && rekap.per.length > 0 && (
+          recapType === "operasional" ? (
+            <section className="mb-6">
+              <h2 className="mb-3 text-lg font-bold text-primary">Rekap Saldo Umum</h2>
+              {format === "kas" && consolidationCashFlow ? (
+                <ConsolidationCashPrint flow={consolidationCashFlow} showDate={showDate} />
+              ) : (
+                <>
+                  <Rows rows={[
+                    ["Saldo Tahun Lalu", rekap.saldoTahunLalu],
+                    ...rekap.rincianSaldoLaporanPeriode.map(({ periode: p, laporan, kategori, nominal }) =>
+                      [`${laporan.nama} — ${kategori.nama} — ${namaPeriode(p)}`, nominal] as [string, number]),
+                    ["Saldo Laporan Terpilih", rekap.saldoLaporanPeriode, true],
+                    ["Biaya Operasional Konsolidasi", rekap.totalBiayaOperasional],
+                    ["Saldo Akhir Umum", rekap.saldoAkhir, true],
+                  ]} />
+                  <TxPrint title="Rincian Biaya Operasional Konsolidasi" txs={data.konsolidasi.biayaOperasional} showDate={showDate} />
+                </>
+              )}
+            </section>
+          ) : (
+            <section>
+              <h2 className="mb-3 text-lg font-bold text-primary">Rekap Perawatan</h2>
+              {format === "kas" && consolidationCashFlow ? (
+                <ConsolidationCashPrint flow={consolidationCashFlow} showDate={showDate} />
+              ) : (
+                <>
+                  <Rows rows={[
+                    ...rekap.rincianPerawatan.map(({ periode: p, laporan, kategori, nominal }) =>
+                      [`${laporan.nama} — ${kategori.nama} — ${namaPeriode(p)}`, nominal] as [string, number]),
+                      ...(rekap.saldoAwalPerawatan !== 0 ? [["Saldo Awal Perawatan", rekap.saldoAwalPerawatan] as [string, number]] : []),
+                    ["Total Dana Perawatan", rekap.totalPerawatanCombi, true],
+                    ["Pengeluaran Khusus Perawatan Combi", rekap.totalPengeluaranPerawatan],
+                    ["Saldo Akhir Khusus Perawatan", rekap.saldoAkhirPerawatan, true],
+                  ]} />
+                  <TxPrint title="Rincian Pengeluaran Khusus Perawatan Combi" txs={data.konsolidasi.perawatanCombi} showDate={showDate} />
+                </>
+              )}
+            </section>
+          )
+        )}
       </article>
     </>
   );

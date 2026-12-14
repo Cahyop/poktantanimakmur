@@ -15,12 +15,15 @@ export type Periode = {
   laporan: Laporan[];
   pengeluaranGabungan: Tx[];
 };
-export type KonsolidasiData = {
+export type KonsolidasiKartu = {
+  id: string;
+  nama: string;
   laporanTerpilih: string[];
   saldoTahunLaluManual: number;
   biayaOperasional: Tx[];
   perawatanCombi: Tx[];
 };
+export type KonsolidasiData = KonsolidasiKartu & { kartu: KonsolidasiKartu[] };
 export type LedgerData = { periode: Periode[]; selectedId: string | null; konsolidasi: KonsolidasiData };
 
 export const BULAN = [
@@ -32,6 +35,26 @@ export const namaPeriode = (p: Periode) => `${BULAN[p.bulan - 1] ?? ""} ${p.tahu
 const bandingPeriode = (a: Periode, b: Periode) => a.tahun - b.tahun || a.bulan - b.bulan;
 
 export const sum = (txs: Tx[]) => txs.reduce((a, t) => a + t.nominal, 0);
+
+export function hitungArusKas<T extends { pemasukan: number; pengeluaran: number }>(entries: T[], saldoAwal = 0) {
+  let saldo = saldoAwal;
+  let totalPemasukan = 0;
+  let totalPengeluaran = 0;
+  const rows = entries.map((entry) => {
+    totalPemasukan += entry.pemasukan;
+    totalPengeluaran += entry.pengeluaran;
+    saldo += entry.pemasukan - entry.pengeluaran;
+    return { ...entry, saldo };
+  });
+  return {
+    rows,
+    saldoAwal,
+    totalPemasukan,
+    totalPengeluaran,
+    saldoPerubahan: totalPemasukan - totalPengeluaran,
+    saldoAkhir: saldo,
+  };
+}
 
 export function hitungKategori(l: Kategori) {
   const gross = sum(l.pemasukan);
@@ -86,11 +109,24 @@ export function hitungKonsolidasi(data: LedgerData) {
   const totalBiayaOperasional = sum(data.konsolidasi.biayaOperasional);
   const totalPerawatanCombi = total("perawatan");
   const totalPengeluaranPerawatan = sum(data.konsolidasi.perawatanCombi);
+  const kartuAktifIndex = data.konsolidasi.kartu.findIndex((kartu) => kartu.id === data.konsolidasi.id);
+  const kartuSebelumnya = kartuAktifIndex > 0 ? data.konsolidasi.kartu.slice(0, kartuAktifIndex) : [];
+  const saldoAwalPerawatan = kartuSebelumnya.reduce((saldo, kartu) => {
+    const idsLaporan = new Set(kartu.laporanTerpilih);
+    const dana = data.periode
+      .flatMap((periode) => periode.laporan.filter((laporan) => idsLaporan.has(laporan.id)))
+      .reduce((totalDana, laporan) => totalDana + hitungLaporan(laporan).perawatan, 0);
+    return saldo + dana - sum(kartu.perawatanCombi);
+  }, 0);
+  const rincianSaldoLaporanPeriode = per.flatMap(({ periode, laporan, hasil }) =>
+    hasil.kategori.map(({ kategori, hasil: kh }) => ({ periode, laporan, kategori, nominal: kh.saldoAkhir })),
+  );
   const rincianPerawatan = per.flatMap(({ periode, laporan, hasil }) =>
     hasil.kategori.map(({ kategori, hasil: kh }) => ({ periode, laporan, kategori, nominal: kh.perawatan })),
   );
   return {
     per,
+    rincianSaldoLaporanPeriode,
     rincianPerawatan,
     periodeSebelumnya,
     saldoTahunLaluOtomatis,
@@ -102,8 +138,62 @@ export function hitungKonsolidasi(data: LedgerData) {
     totalBiayaOperasional,
     totalPerawatanCombi,
     totalPengeluaranPerawatan,
+    saldoAwalPerawatan,
     saldoAkhir: saldoTahunLalu + saldoLaporanPeriode - totalBiayaOperasional,
-    saldoAkhirPerawatan: totalPerawatanCombi - totalPengeluaranPerawatan,
+    saldoAkhirPerawatan: saldoAwalPerawatan + totalPerawatanCombi - totalPengeluaranPerawatan,
+  };
+}
+
+export function hitungKonsolidasiKartu(data: LedgerData, kartuId: string) {
+  const kartu = data.konsolidasi.kartu.find((item) => item.id === kartuId);
+  if (!kartu) throw new Error(`Kartu konsolidasi ${kartuId} tidak ditemukan.`);
+  return hitungKonsolidasi({
+    ...data,
+    konsolidasi: { ...kartu, kartu: data.konsolidasi.kartu },
+  });
+}
+
+export type ConsolidationCashType = "operasional" | "perawatan";
+
+export function hitungKonsolidasiArusKas(data: LedgerData, type: ConsolidationCashType) {
+  const konsolidasi = hitungKonsolidasi(data);
+  const rincian = type === "operasional"
+    ? konsolidasi.rincianSaldoLaporanPeriode
+    : konsolidasi.rincianPerawatan;
+  const entries = [
+    ...rincian.filter(({ nominal }) => nominal !== 0).map(({ periode, laporan, kategori, nominal }) => ({
+      id: `${laporan.id}-${kategori.id}`,
+      tanggal: "",
+      kelompok: `${laporan.nama} — ${namaPeriode(periode)}`,
+      keterangan: kategori.nama,
+      pemasukan: Math.max(nominal, 0),
+      pengeluaran: Math.max(-nominal, 0),
+    })),
+    ...(type === "operasional" ? data.konsolidasi.biayaOperasional : data.konsolidasi.perawatanCombi)
+      .filter((tx) => tx.nominal !== 0)
+      .map((tx) => ({
+        id: tx.id,
+        tanggal: tx.tanggal,
+        kelompok: type === "operasional" ? "Biaya Operasional Konsolidasi" : "Pengeluaran Khusus Perawatan Combi",
+        keterangan: tx.keterangan,
+        pemasukan: 0,
+        pengeluaran: tx.nominal,
+      })),
+  ];
+  let kelompokAktif = "";
+  let nomor = 0;
+  const entriesBernomor = entries.map((entry) => {
+    if (entry.kelompok !== kelompokAktif) {
+      kelompokAktif = entry.kelompok;
+      nomor = 1;
+    } else {
+      nomor += 1;
+    }
+    return { ...entry, nomor };
+  });
+  return {
+    ...hitungArusKas(entriesBernomor, type === "operasional" ? konsolidasi.saldoTahunLalu : konsolidasi.saldoAwalPerawatan),
+    labelSaldoAwal: type === "operasional" ? "Saldo Tahun Lalu" : "Saldo Awal",
   };
 }
 
@@ -116,7 +206,9 @@ export const kategoriAwal = (): Kategori[] => ["Dalam Desa", "Luar Desa"].map((n
   id: uid(), nama, persenHelper: 0, persenPerawatan: 0, pemasukan: [], operasional: [],
 }));
 
-const konsolidasiAwal = (periode: Periode[]): KonsolidasiData => ({
+const kartuKonsolidasiAwal = (periode: Periode[]): KonsolidasiKartu => ({
+  id: uid(),
+  nama: "Konsolidasi A",
   laporanTerpilih: periode.flatMap((p) => p.laporan.map((l) => l.id)),
   saldoTahunLaluManual: 0,
   biayaOperasional: periode.flatMap((p) => p.pengeluaranGabungan),
@@ -134,7 +226,41 @@ export function migrasiData(data: LedgerData): LedgerData {
       pemasukan: lama.pemasukan, operasional: lama.operasional,
     } : k) };
   }) }));
-  const konsolidasi = (data as Partial<LedgerData>).konsolidasi ?? konsolidasiAwal(periode);
+  const konsolidasiLama = ((data as Partial<LedgerData>).konsolidasi ?? {}) as Partial<KonsolidasiData>;
+  const fallback = kartuKonsolidasiAwal(periode);
+  const id = typeof konsolidasiLama?.id === "string" && konsolidasiLama.id
+    ? konsolidasiLama.id
+    : uid();
+  const kartuAktif: KonsolidasiKartu = {
+    id,
+    nama: typeof konsolidasiLama?.nama === "string" && konsolidasiLama.nama.trim()
+      ? konsolidasiLama.nama
+      : "Konsolidasi A",
+    laporanTerpilih: Array.isArray(konsolidasiLama?.laporanTerpilih)
+      ? konsolidasiLama.laporanTerpilih
+      : fallback.laporanTerpilih,
+    saldoTahunLaluManual: Number.isFinite(konsolidasiLama?.saldoTahunLaluManual)
+      ? konsolidasiLama.saldoTahunLaluManual!
+      : fallback.saldoTahunLaluManual,
+    biayaOperasional: Array.isArray(konsolidasiLama?.biayaOperasional)
+      ? konsolidasiLama.biayaOperasional
+      : fallback.biayaOperasional,
+    perawatanCombi: Array.isArray(konsolidasiLama?.perawatanCombi)
+      ? konsolidasiLama.perawatanCombi
+      : fallback.perawatanCombi,
+  };
+  const daftarKartuLama = konsolidasiLama?.kartu;
+  const kartuLama = Array.isArray(daftarKartuLama)
+    ? daftarKartuLama.filter((kartu): kartu is KonsolidasiKartu =>
+      typeof kartu.id === "string" && typeof kartu.nama === "string"
+      && Array.isArray(kartu.laporanTerpilih) && Array.isArray(kartu.biayaOperasional)
+      && Array.isArray(kartu.perawatanCombi),
+    )
+    : [];
+  const kartu = kartuLama.some((kartu) => kartu.id === id)
+    ? kartuLama.map((kartu) => kartu.id === id ? kartuAktif : kartu)
+    : [...kartuLama, kartuAktif];
+  const konsolidasi: KonsolidasiData = { ...kartuAktif, kartu };
   return { ...data, periode, konsolidasi };
 }
 
@@ -143,5 +269,6 @@ export function dataAwal(): LedgerData {
     id: uid(), bulan, tahun, laporan: [], pengeluaranGabungan: [],
   });
   const periode = [mk(3, 2026), mk(7, 2026)];
-  return { periode, selectedId: periode[0]?.id ?? null, konsolidasi: konsolidasiAwal(periode) };
+  const kartu = kartuKonsolidasiAwal(periode);
+  return { periode, selectedId: periode[0]?.id ?? null, konsolidasi: { ...kartu, kartu: [kartu] } };
 }
