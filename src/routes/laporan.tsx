@@ -17,7 +17,7 @@ export const Route = createFileRoute("/laporan")({
 });
 
 function LaporanPage() {
-  const { selected, updatePeriode } = useLedger();
+  const { selected, updatePeriode, updateKonsolidasi } = useLedger();
   const p = selected!;
   const [nama, setNama] = useState("");
   const [err, setErr] = useState("");
@@ -55,7 +55,10 @@ function LaporanPage() {
             ))}
           </div>
           {active && <LaporanDetail key={active.id} l={active} setLap={(fn) => setLap(active.id, fn)}
-            onDelete={() => updatePeriode(p.id, (pp) => ({ ...pp, laporan: pp.laporan.filter((x) => x.id !== active.id) }))} />}
+            onDelete={() => {
+              updatePeriode(p.id, (pp) => ({ ...pp, laporan: pp.laporan.filter((x) => x.id !== active.id) }));
+              updateKonsolidasi((k) => ({ ...k, laporanTerpilih: k.laporanTerpilih.filter((id) => id !== active.id) }));
+            }} />}
         </>
       )}
     </>

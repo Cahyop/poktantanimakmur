@@ -1,5 +1,5 @@
 # Pekerjaan saat ini
-- [x] Pisahkan kategori tiap laporan dan pertahankan data lama.
-- [x] Sesuaikan tampilan laporan, ringkasan, dan ekspor.
-- [x] Uji perhitungan, penyimpanan, ekspor, dan tampilan HP.
-- [x] Nama disetujui: Dalam Desa / Luar Desa; pemilik bisa mengubahnya.
+- [x] Pilih laporan lintas periode untuk digabung.
+- [x] Hitung saldo tahun lalu otomatis atau manual bila belum ada periode sebelumnya.
+- [x] Pisahkan Biaya Operasional dan Khusus Perawatan Combi hingga kedua saldo akhir.
+- [x] Sesuaikan pengeluaran, ekspor, migrasi data lama, dan pengujian.

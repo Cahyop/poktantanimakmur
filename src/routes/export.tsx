@@ -2,15 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { FileSpreadsheet, Printer } from "lucide-react";
 import { NeedPeriode, PageTitle } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { hitungPeriode, namaPeriode, rupiah, type Tx } from "@/lib/ledger";
-import { periodeToCsv } from "@/lib/csv";
+import { hitungKonsolidasi, namaPeriode, rupiah, type Tx } from "@/lib/ledger";
+import { konsolidasiToCsv } from "@/lib/csv";
 import { useLedger } from "@/lib/store";
 
 export const Route = createFileRoute("/export")({
-  head: () => ({ meta: [{ title: "Export Laporan — CombiLedger" },
-    { name: "description", content: "Cetak dan ekspor laporan Combi dengan rincian setiap kategori pekerjaan." },
-    { property: "og:title", content: "Export Laporan — CombiLedger" },
-    { property: "og:description", content: "Cetak dan ekspor laporan Combi dengan rincian setiap kategori pekerjaan." },
+  head: () => ({ meta: [{ title: "Export Konsolidasi — CombiLedger" },
+    { name: "description", content: "Cetak dan ekspor rekap laporan terpilih, Biaya Operasional, dan Khusus Perawatan Combi." },
+    { property: "og:title", content: "Export Konsolidasi — CombiLedger" },
+    { property: "og:description", content: "Cetak dan ekspor rekap laporan terpilih, Biaya Operasional, dan Khusus Perawatan Combi." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => <NeedPeriode><ExportPage /></NeedPeriode>,
 });
@@ -40,58 +40,62 @@ function Rows({ rows }: { rows: [string, number, boolean?][] }) {
 }
 
 function ExportPage() {
-  const p = useLedger().selected!;
-  const r = hitungPeriode(p);
+  const { data } = useLedger();
+  const r = hitungKonsolidasi(data);
   const csv = () => {
-    const blob = new Blob(["\uFEFF" + periodeToCsv(p)], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob(["\uFEFF" + konsolidasiToCsv(data)], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `CombiLedger-${namaPeriode(p).replace(" ", "-")}.csv`;
+    a.download = "CombiLedger-Konsolidasi.csv";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   return (
     <>
       <div className="no-print">
-        <PageTitle title="Export Laporan" sub={`Periode ${namaPeriode(p)}`} />
+        <PageTitle title="Export Konsolidasi" sub={`${r.per.length} laporan terpilih dari seluruh periode`} />
         <div className="mb-6 flex flex-wrap gap-2">
           <Button onClick={() => window.print()}><Printer className="h-4 w-4" /> Export PDF / Cetak</Button>
           <Button variant="outline" onClick={csv}><FileSpreadsheet className="h-4 w-4" /> Export Excel (CSV)</Button>
         </div>
-        <p className="mb-2 text-sm text-muted-foreground">Pratinjau dokumen cetak. Pada dialog cetak, pilih “Simpan sebagai PDF”.</p>
+        <p className="mb-2 text-sm text-muted-foreground">Dokumen mengikuti pilihan di menu Konsolidasi. Pada dialog cetak, pilih “Simpan sebagai PDF”.</p>
       </div>
       <article className="print-area overflow-x-auto rounded-xl border bg-card p-6 shadow-xs">
         <header className="mb-4 border-b-2 border-primary pb-3">
-          <h1 className="text-xl font-bold text-primary">CombiLedger — Laporan Keuangan Combi</h1>
-          <p className="text-sm">Periode: <b>{namaPeriode(p)}</b> · Dicetak {new Date().toLocaleDateString("id-ID", { dateStyle: "long" })}</p>
+          <h1 className="text-xl font-bold text-primary">CombiLedger — Konsolidasi Laporan Keuangan Combi</h1>
+          <p className="text-sm">Dicetak {new Date().toLocaleDateString("id-ID", { dateStyle: "long" })} · {r.per.length} laporan terpilih</p>
         </header>
-        {r.per.map(({ laporan: l, hasil: h }) => (
+        {r.per.length === 0 && <p className="mb-5 text-sm">Belum ada laporan yang dipilih untuk konsolidasi.</p>}
+        {r.per.map(({ periode: p, laporan: l, hasil: h }) => (
           <section key={l.id} className="mb-5">
-            <h2 className="mb-2 font-bold">{l.nama}</h2>
+            <h2 className="mb-2 font-bold">{l.nama} <span className="font-normal">— {namaPeriode(p)}</span></h2>
             {h.kategori.map(({ kategori: k, hasil: kh }) => (
               <section key={k.id} className="mb-4 break-inside-avoid-page">
-                <h3 className="mb-2 font-semibold">{k.nama} <span className="font-normal text-muted-foreground text-xs">(Helper {k.persenHelper}% · Perawatan {k.persenPerawatan}%)</span></h3>
+                <h3 className="mb-2 font-semibold">{k.nama} <span className="text-xs font-normal text-muted-foreground">(Helper {k.persenHelper}% · Perawatan {k.persenPerawatan}%)</span></h3>
                 <TxPrint title="Pemasukan" txs={k.pemasukan} />
-                <TxPrint title="Biaya Operasional" txs={k.operasional} />
-                <Rows rows={[["Gross", kh.gross], ["Biaya Operasional", kh.operasional], ["Helper", kh.helper], ["After", kh.after, true], ["Perawatan", kh.perawatan], ["Saldo Akhir Kategori", kh.saldoAkhir, true]]} />
+                <TxPrint title="Biaya Operasional Kategori" txs={k.operasional} />
+                <Rows rows={[["Gross", kh.gross], ["Biaya Operasional Kategori", kh.operasional], ["Helper", kh.helper], ["After", kh.after, true], ["Perawatan", kh.perawatan], ["Saldo Akhir Kategori", kh.saldoAkhir, true]]} />
               </section>
             ))}
             <h3 className="mb-2 font-semibold">Total {l.nama}</h3>
-            <Rows rows={[["Gross", h.gross], ["Biaya Operasional", h.operasional], ["Helper", h.helper], ["After", h.after, true], ["Perawatan", h.perawatan], ["Saldo Akhir Laporan", h.saldoAkhir, true]]} />
+            <Rows rows={[["Gross", h.gross], ["Biaya Operasional Kategori", h.operasional], ["Helper", h.helper], ["After", h.after, true], ["Perawatan", h.perawatan], ["Saldo Akhir Laporan", h.saldoAkhir, true]]} />
           </section>
         ))}
         <section className="mb-5 break-inside-avoid-page">
-          <h2 className="mb-2 font-bold">Konsolidasi</h2>
-          <Rows rows={[...r.per.map(({ laporan, hasil }) => [`Saldo akhir ${laporan.nama}`, hasil.saldoAkhir] as [string, number]), ["Saldo Gabungan", r.saldoGabungan, true]]} />
-        </section>
-        <section className="mb-5 break-inside-avoid-page">
-          <h2 className="mb-2 font-bold">Pengeluaran Gabungan</h2>
-          <TxPrint title="Pengeluaran Gabungan" txs={p.pengeluaranGabungan} />
+          <h2 className="mb-2 font-bold">Saldo Umum</h2>
+          <Rows rows={[["Saldo Tahun Lalu", r.saldoTahunLalu],
+            ...r.per.map(({ periode: p, laporan, hasil }) => [`Saldo akhir ${laporan.nama} — ${namaPeriode(p)}`, hasil.saldoAkhir] as [string, number]),
+            ["Saldo Laporan Periode", r.saldoLaporanPeriode, true]]} />
+          <TxPrint title="Biaya Operasional" txs={data.konsolidasi.biayaOperasional} />
+          <Rows rows={[["Saldo Tahun Lalu + Saldo Laporan Periode − Biaya Operasional", r.saldoAkhir, true]]} />
         </section>
         <section className="break-inside-avoid-page">
-          <h2 className="mb-2 font-bold">Rekapitulasi</h2>
-          <Rows rows={[["Total Gross", r.gross], ["Total Biaya Operasional", r.operasional], ["Total Helper", r.helper], ["Total Perawatan", r.perawatan],
-            ["Saldo Gabungan", r.saldoGabungan], ["Total Pengeluaran Gabungan", r.totalPengeluaranGabungan], ["Saldo Akhir Keseluruhan", r.saldoAkhirKeseluruhan, true]]} />
+          <h2 className="mb-2 font-bold">Khusus Perawatan Combi</h2>
+          <Rows rows={[...r.rincianPerawatan.map(({ periode: p, laporan, kategori, nominal }) =>
+            [`${laporan.nama} — ${kategori.nama} — ${namaPeriode(p)}`, nominal] as [string, number]),
+            ["Total Dana Perawatan", r.totalPerawatanCombi, true]]} />
+          <TxPrint title="Pengeluaran Khusus Perawatan Combi" txs={data.konsolidasi.perawatanCombi} />
+          <Rows rows={[["Saldo Akhir Khusus Perawatan", r.saldoAkhirPerawatan, true]]} />
         </section>
       </article>
     </>

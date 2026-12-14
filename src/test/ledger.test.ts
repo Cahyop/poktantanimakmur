@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hitungKategori, hitungLaporan, hitungPeriode, kategoriAwal, migrasiData, type Kategori, type Laporan, type LedgerData } from "@/lib/ledger";
+import { hitungKategori, hitungKonsolidasi, hitungLaporan, hitungPeriode, kategoriAwal, migrasiData, type Kategori, type Laporan, type LedgerData, type Periode } from "@/lib/ledger";
 
 const tx = (n: number) => ({ id: String(n), tanggal: "2026-03-01", keterangan: "x", nominal: n });
 const kat = (p: number[], o: number[], h: number, r: number): Kategori => ({
@@ -62,5 +62,64 @@ describe("perhitungan", () => {
     const kategori = kategoriAwal();
     expect(kategori).toHaveLength(2);
     kategori.forEach((k) => expect(hitungKategori(k)).toEqual({ gross: 0, operasional: 0, helper: 0, after: 0, perawatan: 0, saldoAkhir: 0 }));
+  });
+});
+
+describe("konsolidasi lintas periode", () => {
+  const periode = (id: string, bulan: number, laporanId: string, pengeluaranGabungan: number[] = []): Periode => ({
+    id, bulan, tahun: 2026, pengeluaranGabungan: pengeluaranGabungan.map(tx),
+    laporan: [{ ...lap([1000000], bulan === 3 ? [200000] : [0], bulan === 3 ? 10 : 0, 20), id: laporanId }],
+  });
+  const data = (laporanTerpilih: string[]): LedgerData => ({
+    periode: [periode("p-maret", 3, "maret", [60000]), periode("p-juli", 7, "juli")],
+    selectedId: "p-maret",
+    konsolidasi: { laporanTerpilih, saldoTahunLaluManual: 100000, biayaOperasional: [], perawatanCombi: [] },
+  });
+
+  it("hanya menjumlahkan laporan yang dipilih dari periode berbeda", () => {
+    const r = hitungKonsolidasi(data(["juli"]));
+    expect(r.per.map((x) => x.laporan.id)).toEqual(["juli"]);
+    expect(r.saldoLaporanPeriode).toBe(800000);
+    expect(r.totalPerawatanCombi).toBe(200000);
+  });
+
+  it("saldo akhir umum menambah saldo lalu manual lalu mengurangi Biaya Operasional", () => {
+    const d = data(["maret", "juli"]);
+    d.konsolidasi.biayaOperasional = [tx(60000)];
+    const r = hitungKonsolidasi(d);
+    expect(r.saldoTahunLalu).toBe(100000);
+    expect(r.saldoLaporanPeriode).toBe(1360000);
+    expect(r.saldoAkhir).toBe(1400000);
+  });
+
+  it("saldo Khusus Perawatan berasal dari Perawatan kategori terpilih dikurangi pengeluarannya", () => {
+    const d = data(["maret", "juli"]);
+    d.konsolidasi.perawatanCombi = [tx(40000)];
+    const r = hitungKonsolidasi(d);
+    expect(r.rincianPerawatan.map((x) => x.nominal)).toEqual([140000, 200000]);
+    expect(r.totalPerawatanCombi).toBe(340000);
+    expect(r.saldoAkhirPerawatan).toBe(300000);
+  });
+
+  it("saldo tahun lalu otomatis memakai saldo akhir periode tepat sebelum pilihan paling awal", () => {
+    const r = hitungKonsolidasi(data(["juli"]));
+    expect(r.periodeSebelumnya?.id).toBe("p-maret");
+    expect(r.saldoTahunLaluOtomatis).toBe(500000);
+    expect(r.saldoTahunLalu).toBe(500000);
+    expect(r.saldoAkhir).toBe(1300000);
+  });
+
+  it("saldo tahun lalu memakai isian manual bila tidak ada periode sebelumnya", () => {
+    const r = hitungKonsolidasi(data(["maret"]));
+    expect(r.saldoTahunLaluOtomatis).toBeNull();
+    expect(r.saldoTahunLalu).toBe(100000);
+  });
+
+  it("migrasi mempertahankan pengeluaran lama sebagai Biaya Operasional konsolidasi", () => {
+    const lama = { periode: [{ id: "p", bulan: 3, tahun: 2026, laporan: [kat([1000000], [200000], 20, 30)], pengeluaranGabungan: [tx(10000)] }], selectedId: "p" };
+    const migrated = migrasiData(lama as unknown as LedgerData);
+    expect(migrated.konsolidasi.laporanTerpilih).toEqual(["a"]);
+    expect(migrated.konsolidasi.biayaOperasional).toEqual(lama.periode[0]!.pengeluaranGabungan);
+    expect(migrated.konsolidasi.perawatanCombi).toEqual([]);
   });
 });

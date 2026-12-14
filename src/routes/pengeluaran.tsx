@@ -1,27 +1,37 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { NeedPeriode, PageTitle, StatCard, TxTable } from "@/components/common";
-import { hitungPeriode, namaPeriode } from "@/lib/ledger";
+import { Button } from "@/components/ui/button";
+import { hitungKonsolidasi } from "@/lib/ledger";
 import { useLedger } from "@/lib/store";
 
 export const Route = createFileRoute("/pengeluaran")({
-  head: () => ({ meta: [{ title: "Pengeluaran Gabungan — CombiLedger" }] }),
+  head: () => ({ meta: [{ title: "Pengeluaran Konsolidasi — CombiLedger" },
+    { name: "description", content: "Catat Biaya Operasional dan pengeluaran Khusus Perawatan Combi untuk laporan terpilih." },
+    { property: "og:title", content: "Pengeluaran Konsolidasi — CombiLedger" },
+    { property: "og:description", content: "Catat Biaya Operasional dan pengeluaran Khusus Perawatan Combi untuk laporan terpilih." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => <NeedPeriode><Pengeluaran /></NeedPeriode>,
 });
 
 function Pengeluaran() {
-  const { selected, updatePeriode } = useLedger();
-  const p = selected!;
-  const r = hitungPeriode(p);
+  const { data, updateKonsolidasi } = useLedger();
+  const r = hitungKonsolidasi(data);
   return (
     <>
-      <PageTitle title="Pengeluaran Gabungan" sub={`Periode ${namaPeriode(p)} — biaya di luar laporan pekerjaan`} />
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        <StatCard label="Saldo Gabungan" value={r.saldoGabungan} />
-        <StatCard label="Total Pengeluaran Gabungan" value={r.totalPengeluaranGabungan} />
-        <StatCard tone="main" label="Saldo Akhir Keseluruhan" value={r.saldoAkhirKeseluruhan} />
+      <PageTitle title="Pengeluaran Konsolidasi" sub={`Untuk ${r.per.length} laporan yang dipilih di Konsolidasi.`}
+        action={<Button asChild variant="outline"><Link to="/konsolidasi">Pilih Laporan</Link></Button>} />
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Biaya Operasional" value={r.totalBiayaOperasional} />
+        <StatCard label="Saldo Akhir Umum" value={r.saldoAkhir} />
+        <StatCard label="Pengeluaran Perawatan" value={r.totalPengeluaranPerawatan} />
+        <StatCard tone="main" label="Sisa Khusus Perawatan" value={r.saldoAkhirPerawatan} />
       </div>
-      <TxTable title="Pengeluaran Gabungan" items={p.pengeluaranGabungan}
-        onChange={(t) => updatePeriode(p.id, (pp) => ({ ...pp, pengeluaranGabungan: t }))} />
+      <div className="space-y-5">
+        <TxTable title="Biaya Operasional" items={data.konsolidasi.biayaOperasional}
+          onChange={(t) => updateKonsolidasi((k) => ({ ...k, biayaOperasional: t }))} />
+        <TxTable title="Pengeluaran Khusus Perawatan Combi" items={data.konsolidasi.perawatanCombi}
+          onChange={(t) => updateKonsolidasi((k) => ({ ...k, perawatanCombi: t }))} />
+      </div>
     </>
   );
 }

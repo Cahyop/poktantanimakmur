@@ -35,3 +35,4 @@ use the editor.
 - Each menu item is its own route file; shared layout is `src/components/Shell.tsx`.
 - Reports contain category records; calculate each category before summing report and period totals to avoid applying percentages twice.
 - Keep the existing storage key and migrate legacy flat reports into the first category with an empty second category to preserve saved transactions and percentages.
+- Store consolidation selections and shared expenses in `LedgerData.konsolidasi`; report IDs stay globally unique so one consolidation can span periods.

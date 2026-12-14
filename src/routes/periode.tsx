@@ -7,7 +7,11 @@ import { BULAN, namaPeriode, uid } from "@/lib/ledger";
 import { useLedger } from "@/lib/store";
 
 export const Route = createFileRoute("/periode")({
-  head: () => ({ meta: [{ title: "Periode Laporan — CombiLedger" }] }),
+  head: () => ({ meta: [{ title: "Periode Laporan — CombiLedger" },
+    { name: "description", content: "Buat, pilih, dan kelola periode pencatatan laporan keuangan Combi." },
+    { property: "og:title", content: "Periode Laporan — CombiLedger" },
+    { property: "og:description", content: "Buat, pilih, dan kelola periode pencatatan laporan keuangan Combi." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: PeriodePage,
 });
 
@@ -23,7 +27,7 @@ function PeriodePage() {
     if (!Number.isInteger(tahun) || tahun < 2000 || tahun > 2100) return setErr("Tahun tidak valid.");
     if (data.periode.some((p) => p.bulan === bulan && p.tahun === tahun)) return setErr("Periode tersebut sudah ada.");
     const id = uid();
-    update((d) => ({ periode: [...d.periode, { id, bulan, tahun, laporan: [], pengeluaranGabungan: [] }], selectedId: id }));
+    update((d) => ({ ...d, periode: [...d.periode, { id, bulan, tahun, laporan: [], pengeluaranGabungan: [] }], selectedId: id }));
     setErr("");
   };
 
@@ -57,7 +61,9 @@ function PeriodePage() {
                 </div>
                 <ConfirmDelete what={`Periode ${namaPeriode(p)}`} onConfirm={() => update((d) => {
                   const periode = d.periode.filter((x) => x.id !== p.id);
-                  return { periode, selectedId: d.selectedId === p.id ? (periode[0]?.id ?? null) : d.selectedId };
+                  const ids = new Set(periode.flatMap((x) => x.laporan.map((l) => l.id)));
+                  return { ...d, periode, selectedId: d.selectedId === p.id ? (periode[0]?.id ?? null) : d.selectedId,
+                    konsolidasi: { ...d.konsolidasi, laporanTerpilih: d.konsolidasi.laporanTerpilih.filter((id) => ids.has(id)) } };
                 })} />
               </div>
               <Button className="mt-3 w-full" variant={aktif ? "secondary" : "outline"} disabled={aktif}

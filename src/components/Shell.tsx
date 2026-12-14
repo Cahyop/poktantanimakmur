@@ -13,7 +13,7 @@ const MENU = [
 ] as const;
 
 const FULL: Record<string, string> = {
-  Periode: "Periode Laporan", Laporan: "Laporan Pekerjaan", Pengeluaran: "Pengeluaran Gabungan", Export: "Export Laporan",
+  Periode: "Periode Laporan", Laporan: "Laporan Pekerjaan", Pengeluaran: "Pengeluaran Konsolidasi", Export: "Export Konsolidasi",
 };
 
 export function Shell() {
