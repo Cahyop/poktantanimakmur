@@ -90,7 +90,7 @@ function Baris({ label, value, bold = false }: { label: string; value: number; b
 }
 
 function Konsolidasi() {
-  const { data, update, updateKonsolidasi } = useLedger();
+  const { data, update, updateKonsolidasi, canEdit } = useLedger();
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   const r = hitungKonsolidasi(data);
   const cards = data.konsolidasi.kartu;
@@ -147,13 +147,15 @@ function Konsolidasi() {
     <>
       <PageTitle
         title="Konsolidasi"
-        sub="Simpan pilihan laporan dan biaya dalam kartu konsolidasi yang terpisah."
-        action={
+        sub={canEdit
+          ? "Simpan pilihan laporan dan biaya dalam kartu konsolidasi yang terpisah."
+          : "Lihat ringkasan laporan lintas periode dan saldo konsolidasi."}
+        action={canEdit ? (
           <Button onClick={tambahKartu}>
             <Plus className="h-4 w-4" />
             Konsolidasi Baru
           </Button>
-        }
+        ) : undefined}
       />
 
       <section className="mb-6 grid gap-3 md:grid-cols-2">
@@ -192,23 +194,30 @@ function Konsolidasi() {
         <div>
           <section className="mb-5 rounded-xl border bg-card p-4 shadow-xs">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <label className="block min-w-0 flex-1 text-sm font-medium">
-                Nama konsolidasi
-                <Input
-                  className="mt-1 max-w-md"
-                  value={data.konsolidasi.nama}
-                  onChange={(e) => updateKonsolidasi((k) => ({ ...k, nama: e.target.value }))}
-                  onBlur={() =>
-                    updateKonsolidasi((k) => ({
-                      ...k,
-                      nama:
-                        k.nama.trim() ||
-                        `Konsolidasi ${cards.findIndex((card) => card.id === k.id) + 1}`,
-                    }))
-                  }
-                />
-              </label>
-              {cards.length > 1 && (
+              {canEdit ? (
+                <label className="block min-w-0 flex-1 text-sm font-medium">
+                  Nama konsolidasi
+                  <Input
+                    className="mt-1 max-w-md"
+                    value={data.konsolidasi.nama}
+                    onChange={(e) => updateKonsolidasi((k) => ({ ...k, nama: e.target.value }))}
+                    onBlur={() =>
+                      updateKonsolidasi((k) => ({
+                        ...k,
+                        nama:
+                          k.nama.trim() ||
+                          `Konsolidasi ${cards.findIndex((card) => card.id === k.id) + 1}`,
+                      }))
+                    }
+                  />
+                </label>
+              ) : (
+                <div>
+                  <p className="text-sm text-muted-foreground">Nama konsolidasi</p>
+                  <p className="font-semibold">{data.konsolidasi.nama}</p>
+                </div>
+              )}
+              {canEdit && cards.length > 1 && (
                 <ConfirmDelete
                   what={`Konsolidasi ${data.konsolidasi.nama}`}
                   onConfirm={() => hapusKartu(data.konsolidasi.id)}
@@ -224,9 +233,9 @@ function Konsolidasi() {
               Nama ini menjadi judul rekap saat diekspor. Daftar laporan dan periode pada rekap
               mengikuti pilihan di bawah.
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            {canEdit && <p className="mt-1 text-xs text-muted-foreground">
               Perubahan tersimpan otomatis di akun dan dapat dibuka dari perangkat lain.
-            </p>
+            </p>}
           </section>
 
           <section className="mb-5 rounded-xl border bg-card shadow-xs">
@@ -237,7 +246,7 @@ function Konsolidasi() {
                   {r.per.length} dari {semuaId.length} laporan dipilih
                 </p>
               </div>
-              <div className="flex gap-2">
+              {canEdit && <div className="flex gap-2">
                 <Button
                   size="sm"
                   variant="outline"
@@ -254,7 +263,7 @@ function Konsolidasi() {
                 >
                   Kosongkan
                 </Button>
-              </div>
+              </div>}
             </div>
             {semuaId.length === 0 ? (
               <p className="p-4 text-sm text-muted-foreground">
@@ -275,13 +284,14 @@ function Konsolidasi() {
                           return (
                             <li key={l.id}>
                               <label
-                                className={`grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border p-3 ${checked ? "bg-accent" : "bg-background"}`}
+                                className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border p-3 ${canEdit ? "cursor-pointer" : ""} ${checked ? "bg-accent" : "bg-background"}`}
                               >
                                 <input
                                   type="checkbox"
                                   className="h-4 w-4 accent-primary"
                                   checked={checked}
                                   aria-label={`Gabungkan ${l.nama} ${namaPeriode(p)}`}
+                                  disabled={!canEdit}
                                   onChange={() => toggle(l.id)}
                                 />
                                 <span className="truncate text-sm font-medium">{l.nama}</span>
@@ -317,19 +327,26 @@ function Konsolidasi() {
                     </p>
                   </>
                 ) : (
-                  <>
-                    <SaldoTahunLaluManual
-                      key={data.konsolidasi.id}
-                      value={data.konsolidasi.saldoTahunLaluManual}
-                      onChange={(n) =>
-                        updateKonsolidasi((k) => ({ ...k, saldoTahunLaluManual: n }))
-                      }
-                    />
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      Belum ada periode sebelum laporan terpilih paling awal, jadi saldo diisi
-                      manual.
-                    </p>
-                  </>
+                  canEdit ? (
+                    <>
+                      <SaldoTahunLaluManual
+                        key={data.konsolidasi.id}
+                        value={data.konsolidasi.saldoTahunLaluManual}
+                        onChange={(n) =>
+                          updateKonsolidasi((k) => ({ ...k, saldoTahunLaluManual: n }))
+                        }
+                      />
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        Belum ada periode sebelum laporan terpilih paling awal, jadi saldo diisi
+                        manual.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-2xl font-bold tabular-nums">{rupiah(data.konsolidasi.saldoTahunLaluManual)}</p>
+                      <p className="mt-2 text-sm text-muted-foreground">Saldo tahun lalu yang tercatat untuk kartu ini.</p>
+                    </>
+                  )
                 )}
               </div>
               <div className="rounded-xl border bg-card shadow-xs">

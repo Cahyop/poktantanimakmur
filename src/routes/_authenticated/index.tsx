@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_authenticated/")({
 });
 
 function Dashboard() {
-  const { data } = useLedger();
+  const { data, canEdit } = useLedger();
   const kartuTerbaru = data.konsolidasi.kartu.at(-1);
 
   if (!kartuTerbaru) {
@@ -21,7 +21,7 @@ function Dashboard() {
       <>
         <PageTitle title="Dashboard" sub="Ringkasan saldo terkini." />
         <p className="rounded-xl border bg-card p-6 text-center text-muted-foreground">
-          Belum ada kartu Konsolidasi. Buat kartu untuk melihat saldo terkini.
+          {canEdit ? "Belum ada kartu Konsolidasi. Buat kartu untuk melihat saldo terkini." : "Belum ada data konsolidasi yang dipublikasikan."}
         </p>
       </>
     );

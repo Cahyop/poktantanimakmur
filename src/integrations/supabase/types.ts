@@ -36,6 +36,24 @@ export type Database = {
         }
         Relationships: []
       }
+      public_ledger: {
+        Row: {
+          data: NonNullable<Json>
+          id: number
+          updated_at: string
+        }
+        Insert: {
+          data: NonNullable<Json>
+          id?: number
+          updated_at?: string
+        }
+        Update: {
+          data?: NonNullable<Json>
+          id?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

@@ -7,7 +7,7 @@ import { hitungKategori, hitungLaporan, kategoriAwal, namaPeriode, rupiah, uid, 
 import { useLedger } from "@/lib/store";
 
 export function LaporanWorkspace({ periode: p }: { periode: Periode }) {
-  const { updatePeriode, updateKonsolidasi } = useLedger();
+  const { updatePeriode, updateKonsolidasi, canEdit } = useLedger();
   const [nama, setNama] = useState("");
   const [err, setErr] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -28,13 +28,17 @@ export function LaporanWorkspace({ periode: p }: { periode: Periode }) {
   return (
     <section className="mt-8 border-t pt-6">
       <PageTitle title="Laporan Pekerjaan" sub={`Periode ${namaPeriode(p)}`} />
-      <form className="mb-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); tambah(); }}>
-        <Input value={nama} onChange={(e) => setNama(e.target.value)} placeholder="Nama laporan, mis. Hasil Combi" aria-label="Nama laporan baru" />
-        <Button type="submit" className="shrink-0"><Plus className="h-4 w-4" /> Laporan</Button>
-      </form>
-      {err && <p className="-mt-2 mb-4 text-sm text-destructive">{err}</p>}
+      {canEdit && <>
+        <form className="mb-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); tambah(); }}>
+          <Input value={nama} onChange={(e) => setNama(e.target.value)} placeholder="Nama laporan, mis. Hasil Combi" aria-label="Nama laporan baru" />
+          <Button type="submit" className="shrink-0"><Plus className="h-4 w-4" /> Laporan</Button>
+        </form>
+        {err && <p className="-mt-2 mb-4 text-sm text-destructive">{err}</p>}
+      </>}
       {p.laporan.length === 0 ? (
-        <p className="rounded-xl border bg-card p-6 text-center text-muted-foreground">Belum ada laporan pekerjaan. Buat laporan pertama di atas.</p>
+        <p className="rounded-xl border bg-card p-6 text-center text-muted-foreground">
+          {canEdit ? "Belum ada laporan pekerjaan. Buat laporan pertama di atas." : "Belum ada laporan pekerjaan pada periode ini."}
+        </p>
       ) : (
         <>
           <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
@@ -45,7 +49,7 @@ export function LaporanWorkspace({ periode: p }: { periode: Periode }) {
               </button>
             ))}
           </div>
-          {active && <LaporanDetail key={active.id} l={active} setLap={(fn) => setLap(active.id, fn)}
+          {active && <LaporanDetail key={active.id} l={active} canEdit={canEdit} setLap={(fn) => setLap(active.id, fn)}
             onDelete={() => {
               updatePeriode(p.id, (pp) => ({ ...pp, laporan: pp.laporan.filter((x) => x.id !== active.id) }));
               updateKonsolidasi((k) => ({ ...k, laporanTerpilih: k.laporanTerpilih.filter((id) => id !== active.id) }));
@@ -76,19 +80,21 @@ function PercentInput({ label, value, onChange }: { label: string; value: number
   );
 }
 
-function LaporanDetail({ l, setLap, onDelete }: { l: Laporan; setLap: (fn: (l: Laporan) => Laporan) => void; onDelete: () => void }) {
+function LaporanDetail({ l, setLap, onDelete, canEdit }: { l: Laporan; setLap: (fn: (l: Laporan) => Laporan) => void; onDelete: () => void; canEdit: boolean }) {
   const h = hitungLaporan(l);
   const [nama, setNama] = useState(l.nama);
   return (
     <div className="space-y-5">
       <div className="rounded-xl border bg-card p-4 shadow-xs">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-          <label className="block text-sm font-medium">Nama laporan
-            <Input className="mt-1" value={nama} onChange={(e) => setNama(e.target.value)}
-              onBlur={() => nama.trim() ? setLap((x) => ({ ...x, nama: nama.trim() })) : setNama(l.nama)} />
-          </label>
-          <ConfirmDelete what={`Laporan ${l.nama}`} onConfirm={onDelete}
-            trigger={<Button variant="outline" size="sm" className="text-destructive">Hapus Laporan</Button>} />
+          {canEdit ? (
+            <label className="block text-sm font-medium">Nama laporan
+              <Input className="mt-1" value={nama} onChange={(e) => setNama(e.target.value)}
+                onBlur={() => nama.trim() ? setLap((x) => ({ ...x, nama: nama.trim() })) : setNama(l.nama)} />
+            </label>
+          ) : <h2 className="font-semibold">{l.nama}</h2>}
+          {canEdit && <ConfirmDelete what={`Laporan ${l.nama}`} onConfirm={onDelete}
+            trigger={<Button variant="outline" size="sm" className="text-destructive">Hapus Laporan</Button>} />}
         </div>
         <p className="mt-3 text-sm text-muted-foreground">Setiap kategori memiliki transaksi dan persentase sendiri. Nama kategori dapat diubah sesuai pekerjaan.</p>
         <dl className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -104,13 +110,13 @@ function LaporanDetail({ l, setLap, onDelete }: { l: Laporan; setLap: (fn: (l: L
           </div>
         </dl>
       </div>
-      {l.kategori.map((k) => <KategoriDetail key={k.id} k={k}
+      {l.kategori.map((k) => <KategoriDetail key={k.id} k={k} canEdit={canEdit}
         setKategori={(fn) => setLap((x) => ({ ...x, kategori: x.kategori.map((item) => item.id === k.id ? fn(item) : item) }))} />)}
     </div>
   );
 }
 
-function KategoriDetail({ k, setKategori }: { k: Kategori; setKategori: (fn: (k: Kategori) => Kategori) => void }) {
+function KategoriDetail({ k, setKategori, canEdit }: { k: Kategori; setKategori: (fn: (k: Kategori) => Kategori) => void; canEdit: boolean }) {
   const h = hitungKategori(k);
   const [nama, setNama] = useState(k.nama);
   const rows: [string, number, boolean?][] = [
@@ -123,14 +129,22 @@ function KategoriDetail({ k, setKategori }: { k: Kategori; setKategori: (fn: (k:
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
           <div className="rounded-xl border bg-card p-4 shadow-xs">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="block text-sm font-medium">Nama kategori
-                <Input className="mt-1" value={nama} onChange={(e) => setNama(e.target.value)}
-                  onBlur={() => nama.trim() ? setKategori((x) => ({ ...x, nama: nama.trim() })) : setNama(k.nama)} />
-              </label>
-              <PercentInput label="Persentase Helper" value={k.persenHelper} onChange={(n) => setKategori((x) => ({ ...x, persenHelper: n }))} />
-              <PercentInput label="Persentase Perawatan" value={k.persenPerawatan} onChange={(n) => setKategori((x) => ({ ...x, persenPerawatan: n }))} />
-            </div>
+            {canEdit ? (
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="block text-sm font-medium">Nama kategori
+                  <Input className="mt-1" value={nama} onChange={(e) => setNama(e.target.value)}
+                    onBlur={() => nama.trim() ? setKategori((x) => ({ ...x, nama: nama.trim() })) : setNama(k.nama)} />
+                </label>
+                <PercentInput label="Persentase Helper" value={k.persenHelper} onChange={(n) => setKategori((x) => ({ ...x, persenHelper: n }))} />
+                <PercentInput label="Persentase Perawatan" value={k.persenPerawatan} onChange={(n) => setKategori((x) => ({ ...x, persenPerawatan: n }))} />
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div><p className="text-xs text-muted-foreground">Nama kategori</p><p className="font-medium">{k.nama}</p></div>
+                <div><p className="text-xs text-muted-foreground">Persentase Helper</p><p className="font-medium">{k.persenHelper}%</p></div>
+                <div><p className="text-xs text-muted-foreground">Persentase Perawatan</p><p className="font-medium">{k.persenPerawatan}%</p></div>
+              </div>
+            )}
           </div>
           <TxTable title="Pemasukan" items={k.pemasukan} onChange={(t) => setKategori((x) => ({ ...x, pemasukan: t }))} />
           <TxTable title="Biaya Operasional" items={k.operasional} onChange={(t) => setKategori((x) => ({ ...x, operasional: t }))} />

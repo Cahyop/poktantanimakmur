@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/periode")({
 });
 
 function PeriodePage() {
-  const { data, update } = useLedger();
+  const { data, update, canEdit } = useLedger();
   const now = new Date();
   const [bulan, setBulan] = useState(now.getMonth() + 1);
   const [tahun, setTahun] = useState(String(now.getFullYear()));
@@ -67,8 +67,10 @@ function PeriodePage() {
 
   return (
     <>
-      <PageTitle title="Periode & Laporan" sub="Pilih kartu periode untuk melihat dan mengelola laporan pekerjaan di dalamnya." />
-      <div className="mb-6 rounded-xl border bg-card p-4 shadow-xs">
+      <PageTitle title="Periode & Laporan" sub={canEdit
+        ? "Pilih kartu periode untuk melihat dan mengelola laporan pekerjaan di dalamnya."
+        : "Pilih periode untuk melihat laporan pekerjaan di dalamnya."} />
+      {canEdit && <div className="mb-6 rounded-xl border bg-card p-4 shadow-xs">
         <h2 className="mb-3 font-semibold">Buat Periode Baru</h2>
         <div className="grid grid-cols-2 gap-3 sm:flex sm:items-end">
           <label className="text-sm font-medium">Bulan
@@ -88,7 +90,7 @@ function PeriodePage() {
           <Button className="col-span-2" onClick={tambah}>Tambah Periode</Button>
         </div>
         {err && <p className="mt-2 text-sm text-destructive">{err}</p>}
-      </div>
+      </div>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((p) => {
           const aktif = p.id === data.selectedId;
@@ -100,16 +102,16 @@ function PeriodePage() {
                   <div className="text-xs text-muted-foreground">{p.laporan.length} laporan · {p.pengeluaranGabungan.length} pengeluaran gabungan</div>
                 </div>
                 <div className="flex gap-1">
-                  <Button size="sm" variant="outline" onClick={() => mulaiEdit(p)}>Ubah</Button>
-                  <ConfirmDelete what={`Periode ${namaPeriode(p)}`} onConfirm={() => update((d) => {
+                  {canEdit && <Button size="sm" variant="outline" onClick={() => mulaiEdit(p)}>Ubah</Button>}
+                  {canEdit && <ConfirmDelete what={`Periode ${namaPeriode(p)}`} onConfirm={() => update((d) => {
                     const periode = d.periode.filter((x) => x.id !== p.id);
                     const ids = new Set(periode.flatMap((x) => x.laporan.map((l) => l.id)));
                     return { ...d, periode, selectedId: d.selectedId === p.id ? (periode[0]?.id ?? null) : d.selectedId,
                       konsolidasi: { ...d.konsolidasi, laporanTerpilih: d.konsolidasi.laporanTerpilih.filter((id) => ids.has(id)) } };
-                  })} />
+                  })} />}
                 </div>
               </div>
-              {editId === p.id && (
+              {canEdit && editId === p.id && (
                 <div className="mt-3 rounded-lg bg-muted/50 p-3">
                   <div className="grid grid-cols-2 gap-3">
                     <label className="text-sm font-medium">Bulan
@@ -152,6 +154,11 @@ function PeriodePage() {
           );
         })}
       </div>
+      {list.length === 0 && (
+        <p className="rounded-xl border bg-card p-6 text-center text-muted-foreground">
+          {canEdit ? "Belum ada periode. Tambahkan periode baru untuk mulai mencatat laporan." : "Belum ada periode yang dipublikasikan."}
+        </p>
+      )}
       {periodeDipilih && detailTerbuka ? (
         <LaporanWorkspace key={periodeDipilih.id} periode={periodeDipilih} />
       ) : data.periode.length > 0 ? (

@@ -125,7 +125,7 @@ function ConsolidationCashPrint({ flow, showDate }: { flow: ConsolidationCashFlo
 }
 
 function ExportPage() {
-  const { data } = useLedger();
+  const { data, canEdit } = useLedger();
   const periodeList = [...data.periode].sort((a, b) => a.tahun - b.tahun || a.bulan - b.bulan);
   const [exportMode, setExportMode] = useState<ExportMode>("detail");
   const [periodeId, setPeriodeId] = useState(data.selectedId ?? periodeList[0]?.id ?? "");
@@ -189,7 +189,10 @@ function ExportPage() {
   return (
     <>
       <div className="no-print">
-        <PageTitle title="Export Laporan" sub="Pilih export detail atau rekap konsolidasi." />
+        <PageTitle
+          title={canEdit ? "Export Laporan" : "Pratinjau Laporan"}
+          sub={canEdit ? "Pilih export detail atau rekap konsolidasi." : "Lihat pratinjau laporan publik."}
+        />
         <div className="mb-5 grid gap-3 rounded-xl border bg-card p-4 shadow-xs md:grid-cols-2 lg:grid-cols-6">
           <label className="text-sm font-medium">Jenis export
             <select className="mt-1 block w-full rounded-md border bg-background px-3 py-2" value={exportMode} onChange={(e) => setExportMode(e.target.value as ExportMode)}>
@@ -269,14 +272,14 @@ function ExportPage() {
             )}
           </section>
         )}
-        <div className="mb-6 flex flex-wrap gap-2">
+        {canEdit && <div className="mb-6 flex flex-wrap gap-2">
           <Button disabled={!canExport} onClick={() => window.print()}><Printer className="h-4 w-4" /> Export PDF / Cetak</Button>
           <Button variant="outline" disabled={!canExport} onClick={csv}><FileSpreadsheet className="h-4 w-4" /> Export Excel (CSV)</Button>
-        </div>
+        </div>}
         <p className="mb-2 text-sm text-muted-foreground">
           {isConsolidationExport
             ? `${documentSubtitle} mengikuti nama dan ${rekap.per.length} laporan terpilih di menu Konsolidasi.`
-            : "Pada dialog cetak, pilih “Simpan sebagai PDF”. Setiap baris format Kas diberi nomor urut otomatis."}
+            : canEdit ? "Pada dialog cetak, pilih “Simpan sebagai PDF”. Setiap baris format Kas diberi nomor urut otomatis." : "Pratinjau ini hanya untuk dilihat dan tidak menyediakan fitur ekspor."}
         </p>
       </div>
       <style>{`@page {

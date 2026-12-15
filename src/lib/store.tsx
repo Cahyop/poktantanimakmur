@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { dataAwal, type KonsolidasiData, type KonsolidasiKartu, type LedgerData, type Periode } from "./ledger";
 import type { LedgerRepository } from "./ledger-repository";
 import { CloudLedgerRepository } from "./cloud-ledger-repository";
+import { PublicLedgerRepository } from "./public-ledger-repository";
 import { useAuth } from "./auth";
 
 const kartuAwal: KonsolidasiKartu = {
@@ -12,11 +13,17 @@ const kartuAwal: KonsolidasiKartu = {
   biayaOperasional: [],
   perawatanCombi: [],
 };
+const dataKosong = (): LedgerData => ({
+  periode: [],
+  selectedId: null,
+  konsolidasi: { ...kartuAwal, kartu: [] },
+});
 type Ctx = {
   data: LedgerData;
   ready: boolean;
   loaded: boolean;
   storageError: string | null;
+  canEdit: boolean;
   retryStorage: () => void;
   update: (fn: (d: LedgerData) => LedgerData) => void;
   updatePeriode: (id: string, fn: (p: Periode) => Periode) => void;
@@ -33,13 +40,16 @@ export function LedgerProvider({
   repository?: LedgerRepository;
 }) {
   const { user, loading: authLoading } = useAuth();
+  const canEdit = user?.app_metadata["role"] === "admin";
   const cloudRepository = useMemo(
     () => user ? new CloudLedgerRepository(user.id) : null,
     [user],
   );
-  const repository = injectedRepository ?? cloudRepository;
-  const [data, setData] = useState<LedgerData>({ periode: [], selectedId: null,
-    konsolidasi: { ...kartuAwal, kartu: [kartuAwal] } });
+  const publicRepository = useMemo(() => new PublicLedgerRepository(), []);
+  const repository = injectedRepository ?? (
+    authLoading ? null : canEdit ? cloudRepository : publicRepository
+  );
+  const [data, setData] = useState<LedgerData>(dataKosong);
   const [ready, setReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
@@ -53,7 +63,7 @@ export function LedgerProvider({
     setLoaded(false);
     setStorageError(null);
     if (!repository) {
-      setData({ periode: [], selectedId: null, konsolidasi: { ...kartuAwal, kartu: [kartuAwal] } });
+      setData(dataKosong());
       setReady(!authLoading);
       return () => { cancelled = true; };
     }
@@ -61,7 +71,7 @@ export function LedgerProvider({
       try {
         const saved = await repository.load();
         if (cancelled) return;
-        setData(saved ?? dataAwal());
+        setData(saved ?? (canEdit ? dataAwal() : dataKosong()));
         setLoaded(true);
       } catch (error) {
         console.error("Gagal memuat data Ledger dari penyimpanan.", error);
@@ -72,10 +82,10 @@ export function LedgerProvider({
     };
     void load();
     return () => { cancelled = true; };
-  }, [repository, loadAttempt, authLoading]);
+  }, [repository, loadAttempt, authLoading, canEdit]);
 
   useEffect(() => {
-    if (!ready || !loaded || !repository) return;
+    if (!ready || !loaded || !repository || !canEdit) return;
     const snapshot = data;
     const save = saveQueue.current.catch(() => undefined).then(() => repository.save(snapshot));
     saveQueue.current = save;
@@ -86,7 +96,7 @@ export function LedgerProvider({
         setStorageError("Perubahan belum tersimpan online. Cache perangkat sudah diperbarui; periksa koneksi lalu tekan Coba lagi.");
       },
     );
-  }, [data, ready, loaded, repository, saveAttempt]);
+  }, [data, ready, loaded, repository, saveAttempt, canEdit]);
 
   const retryStorage = useCallback(() => {
     if (loaded) setSaveAttempt((attempt) => attempt + 1);
@@ -120,7 +130,7 @@ export function LedgerProvider({
   const selected = data.periode.find((p) => p.id === data.selectedId) ?? null;
 
   return (
-    <LedgerCtx.Provider value={{ data, ready, loaded, storageError, retryStorage, update, updatePeriode, updateKonsolidasi, selected }}>
+    <LedgerCtx.Provider value={{ data, ready, loaded, storageError, canEdit, retryStorage, update, updatePeriode, updateKonsolidasi, selected }}>
       {children}
     </LedgerCtx.Provider>
   );

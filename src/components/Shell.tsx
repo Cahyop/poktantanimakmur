@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CalendarRange, FileDown, Layers, LogOut } from "lucide-react";
+import { BarChart3, CalendarRange, FileDown, Layers, LogIn, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { useLedger } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
@@ -16,7 +16,7 @@ const MENU = [
 ] as const;
 
 export function Shell() {
-  const { data, update, ready, loaded, storageError, retryStorage } = useLedger();
+  const { data, update, ready, loaded, storageError, retryStorage, canEdit } = useLedger();
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -54,10 +54,18 @@ export function Shell() {
           ))}
         </nav>
         <div className="mt-auto border-t border-sidebar-border p-4">
-          <p className="truncate text-xs opacity-70" title={user?.email}>{user?.email}</p>
-          <Button variant="ghost" size="sm" className="mt-2 w-full justify-start hover:bg-sidebar-accent hover:text-sidebar-foreground" onClick={signOut}>
-            <LogOut className="h-4 w-4" /> Keluar
-          </Button>
+          {canEdit ? (
+            <>
+              <p className="truncate text-xs opacity-70" title={user?.email}>{user?.email}</p>
+              <Button variant="ghost" size="sm" className="mt-2 w-full justify-start hover:bg-sidebar-accent hover:text-sidebar-foreground" onClick={signOut}>
+                <LogOut className="h-4 w-4" /> Keluar
+              </Button>
+            </>
+          ) : (
+            <Button asChild variant="ghost" size="sm" className="w-full justify-start hover:bg-sidebar-accent hover:text-sidebar-foreground">
+              <Link to="/auth"><LogIn className="h-4 w-4" /> Masuk Admin</Link>
+            </Button>
+          )}
         </div>
       </aside>
       <div className="min-w-0 flex-1 pb-24 md:pb-8">
@@ -78,9 +86,15 @@ export function Shell() {
                 </select>
               </div>
             )}
-            <Button variant="ghost" size="icon" aria-label="Keluar dari akun" className="ml-auto shrink-0 md:hidden" onClick={signOut}>
-              <LogOut className="h-4 w-4" />
-            </Button>
+            {canEdit ? (
+              <Button variant="ghost" size="icon" aria-label="Keluar dari akun" className="ml-auto shrink-0 md:hidden" onClick={signOut}>
+                <LogOut className="h-4 w-4" />
+              </Button>
+            ) : (
+              <Button asChild variant="ghost" size="icon" aria-label="Masuk Admin" className="ml-auto shrink-0 md:hidden">
+                <Link to="/auth"><LogIn className="h-4 w-4" /></Link>
+              </Button>
+            )}
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-6 md:px-8">

@@ -33,12 +33,14 @@ export function StatCard({ label, value, tone }: { label: string; value: number;
 }
 
 export function NeedPeriode({ children }: { children: ReactNode }) {
-  const { selected } = useLedger();
+  const { selected, canEdit } = useLedger();
   if (!selected)
     return (
       <div className="rounded-xl border bg-card p-8 text-center">
-        <p className="mb-4 text-muted-foreground">Belum ada periode yang dipilih.</p>
-        <Button asChild><Link to="/periode">Buat Periode</Link></Button>
+        <p className={canEdit ? "mb-4 text-muted-foreground" : "text-muted-foreground"}>
+          {canEdit ? "Belum ada periode yang dipilih." : "Belum ada data periode yang dipublikasikan."}
+        </p>
+        {canEdit && <Button asChild><Link to="/periode">Buat Periode</Link></Button>}
       </div>
     );
   return <>{children}</>;
@@ -139,6 +141,7 @@ function TxForm({ open, onOpenChange, initial, title, onSave }: {
 }
 
 export function TxTable({ title, items, onChange }: { title: string; items: Tx[]; onChange: (txs: Tx[]) => void }) {
+  const { canEdit } = useLedger();
   const [editing, setEditing] = useState<Tx | null>(null);
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState(0);
@@ -148,7 +151,7 @@ export function TxTable({ title, items, onChange }: { title: string; items: Tx[]
     <section className="rounded-xl border bg-card shadow-xs">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b p-4">
         <h3 className="truncate font-semibold">{title}</h3>
-        <Button size="sm" onClick={() => openForm(null)}><Plus className="h-4 w-4" /> Tambah</Button>
+        {canEdit && <Button size="sm" onClick={() => openForm(null)}><Plus className="h-4 w-4" /> Tambah</Button>}
       </div>
       {items.length === 0 ? (
         <p className="p-4 text-sm text-muted-foreground">Belum ada transaksi.</p>
@@ -162,8 +165,10 @@ export function TxTable({ title, items, onChange }: { title: string; items: Tx[]
               </div>
               <div className="flex items-center gap-1">
                 <span className="mr-2 text-sm font-semibold tabular-nums">{rupiah(t.nominal)}</span>
-                <Button size="icon" variant="ghost" aria-label={`Edit ${t.keterangan}`} onClick={() => openForm(t)}><Pencil className="h-4 w-4" /></Button>
-                <ConfirmDelete what={t.keterangan} onConfirm={() => onChange(items.filter((x) => x.id !== t.id))} />
+                {canEdit && <>
+                  <Button size="icon" variant="ghost" aria-label={`Edit ${t.keterangan}`} onClick={() => openForm(t)}><Pencil className="h-4 w-4" /></Button>
+                  <ConfirmDelete what={t.keterangan} onConfirm={() => onChange(items.filter((x) => x.id !== t.id))} />
+                </>}
               </div>
             </li>
           ))}
@@ -172,9 +177,9 @@ export function TxTable({ title, items, onChange }: { title: string; items: Tx[]
       <div className="flex justify-between border-t bg-muted/50 px-4 py-3 text-sm font-semibold">
         <span>Total</span><span className="tabular-nums">{rupiah(sum(items))}</span>
       </div>
-      <TxForm key={key} open={open} onOpenChange={setOpen} initial={editing}
+      {canEdit && <TxForm key={key} open={open} onOpenChange={setOpen} initial={editing}
         title={editing ? `Edit ${title}` : `Tambah ${title}`}
-        onSave={(t) => onChange(editing ? items.map((x) => (x.id === t.id ? t : x)) : [...items, t])} />
+        onSave={(t) => onChange(editing ? items.map((x) => (x.id === t.id ? t : x)) : [...items, t])} />}
     </section>
   );
 }

@@ -1,10 +1,15 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { NeedPeriode, PageTitle, StatCard, TxTable } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { hitungKonsolidasi } from "@/lib/ledger";
 import { useLedger } from "@/lib/store";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/pengeluaran")({
+  beforeLoad: async () => {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || data.user?.app_metadata["role"] !== "admin") throw redirect({ to: "/" });
+  },
   head: () => ({ meta: [{ title: "Pengeluaran Konsolidasi — CombiLedger" },
     { name: "description", content: "Catat Biaya Operasional dan pengeluaran Khusus Perawatan Combi untuk laporan terpilih." },
     { property: "og:title", content: "Pengeluaran Konsolidasi — CombiLedger" },

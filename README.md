@@ -7,8 +7,10 @@ Buat aplikasi yang benar-benar berfungsi, bukan sekadar desain UI atau prototype
 ### 1. Teknologi dan batasan
 - Gunakan React + Vite.
 - Gunakan Tailwind CSS.
-- Gunakan Lovable Cloud untuk menyimpan data per pengguna agar dapat dibuka dari perangkat mana pun.
-- Seluruh halaman laporan memerlukan login email/password; data setiap akun bersifat pribadi.
+- Gunakan Lovable Cloud untuk menyimpan data ledger dan snapshot laporan yang dipublikasikan.
+- Dashboard, Periode & Laporan, Konsolidasi, dan pratinjau Export dapat dilihat publik tanpa login, tetapi tidak dapat mengubah data.
+- Hanya akun admin yang dibuat secara manual yang dapat login dan mengelola data; pendaftaran publik harus dinonaktifkan.
+- Data sumber admin tetap privat. Hanya data yang dipublikasikan pada snapshot publik yang dapat dibaca pengunjung.
 - Impor data LocalStorage lama pada login pertama tanpa menghapus atau menimpa nilai aslinya; simpan cache lokal terpisah per pengguna.
 - Pastikan data tetap tersimpan setelah browser ditutup dan dibuka kembali.
 - Gunakan Bahasa Indonesia.
@@ -107,6 +109,8 @@ Tampilkan juga rincian saldo akhir setiap laporan pekerjaan.
 
 ### 9. Export laporan
 Sediakan dua fitur:
+
+- Fitur cetak/PDF dan CSV tersedia untuk admin. Pengunjung publik hanya dapat melihat pratinjau tanpa tombol export.
 
 A. Export PDF:
 - Gunakan tampilan cetak yang rapi dan profesional.
