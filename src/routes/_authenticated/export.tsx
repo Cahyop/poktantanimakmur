@@ -1,11 +1,11 @@
-import { Fragment } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
 import { FileSpreadsheet, Printer } from "lucide-react";
 import { PageTitle } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { hitungArusKas, hitungKategori, hitungKonsolidasi, hitungKonsolidasiArusKas, hitungPeriode, namaPeriode, rupiah, type Tx } from "@/lib/ledger";
-import { konsolidasiToCsv, reportCashGroups, reportToCsv, type ConsolidationRecapType, type ReportFormat, type ReportType } from "@/lib/csv";
+import { konsolidasiToCsv, reportCashGroups, reportToCsv, type CashGroup, type ConsolidationRecapType, type ReportFormat, type ReportType } from "@/lib/csv";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useLedger } from "@/lib/store";
 
 export const Route = createFileRoute("/_authenticated/export")({
@@ -60,10 +60,167 @@ function Rows({ rows }: { rows: [string, number, boolean?][] }) {
 
 type ConsolidationCashFlow = ReturnType<typeof hitungKonsolidasiArusKas>;
 
+function CashMetric({ label, value, wide = false }: { label: string; value: number; wide?: boolean }) {
+  return (
+    <div className={`min-w-0 rounded-md bg-muted/60 p-2 ${wide ? "col-span-2" : ""}`}>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="break-words text-sm font-semibold tabular-nums">{rupiah(value)}</p>
+    </div>
+  );
+}
+
+function CashReportMobile({
+  groups,
+  showDate,
+  entryCount,
+  total,
+  reportType,
+  periodLabel,
+  documentTitle,
+}: {
+  groups: CashGroup[];
+  showDate: boolean;
+  entryCount: number;
+  total: ReturnType<typeof hitungArusKas>;
+  reportType: ReportType;
+  periodLabel: string;
+  documentTitle: string;
+}) {
+  if (entryCount === 0) {
+    return (
+      <div className="cash-mobile-only rounded-xl border bg-card p-4">
+        <h2 className="font-semibold">{documentTitle}</h2>
+        <p className="mt-2 text-sm text-muted-foreground">Tidak ada data.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="cash-mobile-only">
+      {groups.length > 1 && (
+        <section className="rounded-lg border bg-card p-3 shadow-xs">
+          <h2 className="mb-2 font-semibold">Total Laporan</h2>
+          <div className="grid grid-cols-2 gap-2">
+            <CashMetric label="Pemasukan" value={total.totalPemasukan} />
+            <CashMetric label="Pengeluaran" value={total.totalPengeluaran} />
+            <CashMetric label="Saldo Akhir" value={total.saldoAkhir} wide />
+          </div>
+        </section>
+      )}
+      {groups.map((group) => {
+        const [reportName, groupDetail] = group.nama.split(" — ", 2);
+        const [categoryName, groupPeriod] = (groupDetail ?? "").split(" · ", 2);
+        const title = groupDetail ? reportName : group.nama;
+        const subtitle = reportType === "periode"
+          ? [periodLabel, categoryName].filter(Boolean).join(" · ")
+          : [categoryName, groupPeriod].filter(Boolean).join(" · ");
+        const incomes = group.entries.filter((entry) => entry.jenis === "transaksi" && entry.pemasukan !== 0);
+        const expenses = group.entries.filter((entry) => entry.jenis === "transaksi" && entry.pengeluaran !== 0);
+        const helper = group.entries.find((entry) => entry.jenis === "helper");
+        const perawatan = group.entries.find((entry) => entry.jenis === "perawatan");
+        const danaPerawatan = group.entries.filter((entry) => entry.jenis === "dana-perawatan");
+
+        return (
+          <section key={group.id} className="overflow-hidden rounded-xl border bg-card shadow-sm">
+            <header className="bg-primary p-3 text-primary-foreground">
+              <h2 className="font-semibold leading-tight">{title}</h2>
+              {subtitle && <p className="mt-1 text-xs opacity-85">{subtitle}</p>}
+              <div className="mt-3 border-t border-primary-foreground/20 pt-2">
+                <p className="text-[11px]">Saldo akhir</p>
+                <p className="text-xl font-bold tabular-nums">{rupiah(group.saldoAkhir)}</p>
+              </div>
+            </header>
+            <div className="space-y-3 bg-background p-3">
+              <section>
+                <h3 className="mb-1 text-sm font-semibold">Rincian pemasukan</h3>
+                {incomes.length === 0 && <p className="py-2 text-xs text-muted-foreground">Tidak ada pemasukan.</p>}
+                {incomes.map((entry) => (
+                  <div key={entry.id} className="flex items-start justify-between gap-3 border-b py-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="break-words">{entry.keterangan}</p>
+                      {showDate && entry.tanggal && <time className="mt-0.5 block text-[10px] text-muted-foreground">{tgl(entry.tanggal)}</time>}
+                    </div>
+                    <span className="shrink-0 font-medium tabular-nums text-emerald-700">+{rupiah(entry.pemasukan)}</span>
+                  </div>
+                ))}
+                {danaPerawatan.map((entry) => (
+                  <div key={entry.id} className="flex items-start justify-between gap-3 border-b py-2 text-xs">
+                    <p className="break-words">{entry.keterangan}</p>
+                    <span className="shrink-0 font-medium tabular-nums text-emerald-700">+{rupiah(entry.pemasukan)}</span>
+                  </div>
+                ))}
+                <div className="flex justify-between gap-3 py-2 text-sm font-semibold">
+                  <span>Total pemasukan</span>
+                  <span className="shrink-0 tabular-nums text-emerald-700">{rupiah(group.subtotal.pemasukan)}</span>
+                </div>
+              </section>
+
+              <section>
+                <h3 className="mb-1 text-sm font-semibold">Rincian pengeluaran</h3>
+                {expenses.length === 0 && !helper && <p className="py-2 text-xs text-muted-foreground">Tidak ada pengeluaran.</p>}
+                {expenses.map((entry) => (
+                  <div key={entry.id} className="flex items-start justify-between gap-3 border-b py-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="break-words">{entry.keterangan}</p>
+                      {showDate && entry.tanggal && <time className="mt-0.5 block text-[10px] text-muted-foreground">{tgl(entry.tanggal)}</time>}
+                    </div>
+                    <span className="shrink-0 font-medium tabular-nums text-red-600">-{rupiah(entry.pengeluaran)}</span>
+                  </div>
+                ))}
+                {helper && (
+                  <div className="flex items-start justify-between gap-3 border-t-2 border-amber-300 bg-amber-50 px-2 py-2 text-xs text-amber-950">
+                    <div className="min-w-0">
+                      <p className="break-words">{helper.keterangan}</p>
+                      <p className="mt-0.5 text-[10px] text-amber-800">Dihitung dari total pemasukan {rupiah(group.subtotal.pemasukan)}</p>
+                    </div>
+                    <span className="shrink-0 font-medium tabular-nums text-amber-700">-{rupiah(helper.pengeluaran)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between gap-3 py-2 text-sm font-semibold">
+                  <span>Total pengeluaran</span>
+                  <span className="shrink-0 tabular-nums text-red-600">{rupiah(group.subtotal.pengeluaran)}</span>
+                </div>
+              </section>
+
+              <section>
+                <div className="flex justify-between gap-3 border-t-2 border-primary/30 bg-accent/70 px-2 py-2 text-xs font-bold">
+                  <span>Saldo sebelum perawatan</span>
+                  <span className="shrink-0 tabular-nums">{rupiah(group.subtotal.saldo)}</span>
+                </div>
+                {perawatan && (
+                  <div className="flex items-start justify-between gap-3 border-t-2 border-primary/30 bg-accent/40 px-2 py-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="break-words text-[10px] text-muted-foreground">{perawatan.keterangan}</p>
+                      <p className="mt-0.5">Biaya perawatan</p>
+                    </div>
+                    <span className="shrink-0 self-end font-medium tabular-nums text-red-600">-{rupiah(perawatan.pengeluaran)}</span>
+                  </div>
+                )}
+              </section>
+              <footer className="rounded-lg bg-primary p-3 text-primary-foreground">
+                <p className="text-[10px] font-medium uppercase">Saldo akhir</p>
+                <p className="mt-0.5 text-xl font-bold tabular-nums">{rupiah(group.saldoAkhir)}</p>
+              </footer>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 function ConsolidationCashPrint({ flow, showDate }: { flow: ConsolidationCashFlow; showDate: boolean }) {
   const columnCount = showDate ? 6 : 5;
+  const groups: { name: string; rows: ConsolidationCashFlow["rows"] }[] = [];
+  for (const row of flow.rows) {
+    const activeGroup = groups.at(-1);
+    if (activeGroup?.name === row.kelompok) activeGroup.rows.push(row);
+    else groups.push({ name: row.kelompok, rows: [row] });
+  }
+
   return (
-    <table className="cash-report-table mb-3 w-full table-fixed border-collapse text-xs">
+    <>
+      <table className="cash-desktop-only cash-report-table mb-3 w-full table-fixed border-collapse text-xs">
       <colgroup>
         <col style={{ width: "5%" }} />
         {showDate && <col style={{ width: "13%" }} />}
@@ -120,20 +277,58 @@ function ConsolidationCashPrint({ flow, showDate }: { flow: ConsolidationCashFlo
           <td className="border p-1.5"><RupiahText value={flow.saldoAkhir} /></td>
         </tr>
       </tbody>
-    </table>
+      </table>
+      <div className="cash-mobile-only">
+        {flow.saldoAwal !== 0 && <CashMetric label={flow.labelSaldoAwal} value={flow.saldoAwal} wide />}
+        {groups.map((group) => (
+          <section key={group.name} className="overflow-hidden rounded-lg border bg-card shadow-xs">
+            <h3 className="border-b bg-muted/60 p-3 text-sm font-semibold">{group.name}</h3>
+            <div className="divide-y">
+              {group.rows.map((row) => (
+                <article key={`${row.id}-${row.nomor}`} className="space-y-2 p-3">
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span>No. {row.nomor}</span>
+                    {showDate && row.tanggal && <time>{tgl(row.tanggal)}</time>}
+                  </div>
+                  <p className="break-words text-sm font-medium">{row.keterangan}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {row.pemasukan !== 0 && <CashMetric label="Pemasukan" value={row.pemasukan} wide={row.pengeluaran === 0} />}
+                    {row.pengeluaran !== 0 && <CashMetric label="Pengeluaran" value={row.pengeluaran} wide={row.pemasukan === 0} />}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        ))}
+        <section className="rounded-lg border bg-card p-3 shadow-xs">
+          <h3 className="mb-2 font-semibold">Ringkasan Saldo</h3>
+          <div className="grid grid-cols-2 gap-2">
+            <CashMetric label="Total Pemasukan" value={flow.totalPemasukan} />
+            <CashMetric label="Total Pengeluaran" value={flow.totalPengeluaran} />
+            <CashMetric label="Saldo Perubahan" value={flow.saldoPerubahan} />
+            <CashMetric label="Saldo Akhir" value={flow.saldoAkhir} />
+          </div>
+        </section>
+      </div>
+    </>
   );
 }
 
 function ExportPage() {
   const { data, canEdit } = useLedger();
+  const isMobile = useIsMobile();
   const periodeList = [...data.periode].sort((a, b) => a.tahun - b.tahun || a.bulan - b.bulan);
   const [exportMode, setExportMode] = useState<ExportMode>("detail");
   const [periodeId, setPeriodeId] = useState(data.selectedId ?? periodeList[0]?.id ?? "");
   const [reportType, setReportType] = useState<ReportType>("periode");
   const [format, setFormat] = useState<ReportFormat>("detail");
+  const [formatManuallySelected, setFormatManuallySelected] = useState(false);
   const [showDate, setShowDate] = useState(true);
   const [paperSize, setPaperSize] = useState<"a4" | "f4">("a4");
   const [reportSelection, setReportSelection] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (isMobile && !formatManuallySelected) setFormat("kas");
+  }, [isMobile, formatManuallySelected]);
   const periode = periodeList.find((p) => p.id === periodeId) ?? periodeList[0] ?? null;
   const r = periode ? hitungPeriode(periode) : null;
   const rekap = hitungKonsolidasi(data);
@@ -218,17 +413,20 @@ function ExportPage() {
           </label>}
           {(exportMode === "detail" || isConsolidationExport) && <label className="text-sm font-medium">
             {isConsolidationExport ? "Format rekap" : "Format"}
-            <select className="mt-1 block w-full rounded-md border bg-background px-3 py-2" value={format} onChange={(e) => setFormat(e.target.value as ReportFormat)}>
+            <select className="mt-1 block w-full rounded-md border bg-background px-3 py-2" value={format} onChange={(e) => {
+              setFormat(e.target.value as ReportFormat);
+              setFormatManuallySelected(true);
+            }}>
               <option value="detail">Format Ringkasan</option>
               <option value="kas">Format Kas</option>
             </select>
           </label>}
-          <label className="text-sm font-medium">Ukuran kertas
+          {canEdit && <label className="text-sm font-medium">Ukuran kertas
             <select className="mt-1 block w-full rounded-md border bg-background px-3 py-2" value={paperSize} onChange={(e) => setPaperSize(e.target.value as "a4" | "f4")}>
               <option value="a4">A4 (21 × 29,7 cm)</option>
               <option value="f4">F4 / Folio (21 × 33 cm)</option>
             </select>
-          </label>
+          </label>}
           <label className="flex items-center gap-2 self-end rounded-md border px-3 py-2 text-sm font-medium">
             <input type="checkbox" className="h-4 w-4 accent-primary" checked={showDate} onChange={(e) => setShowDate(e.target.checked)} />
             Tampilkan tanggal
@@ -291,8 +489,8 @@ function ExportPage() {
           font-size: 8pt;
         }
       }`}</style>
-      <article className="print-area report-print-area overflow-x-auto rounded-xl border bg-card p-6 shadow-xs">
-        <header className="mb-4 border-b-2 border-primary pb-3 text-center">
+      <article className={`print-area report-print-area overflow-x-auto rounded-xl border bg-card shadow-xs ${exportMode === "detail" && format === "kas" ? "p-0 sm:p-6" : "p-4 sm:p-6"}`}>
+        <header className={`mb-4 border-b-2 border-primary pb-3 text-center ${exportMode === "detail" && format === "kas" && cashEntryCount > 0 ? "cash-hide-mobile-header" : ""}`}>
           <h1 className="text-2xl font-bold text-primary">{documentTitle}</h1>
           <p className="mt-1 text-base font-medium">{documentSubtitle}</p>
           {isConsolidationExport && rekap.per.length > 0 && (
@@ -306,7 +504,8 @@ function ExportPage() {
         {exportMode === "detail" && reportType !== "periode" && laporanDipilih.length === 0 && <p className="text-sm text-muted-foreground">Pilih laporan yang ingin disertakan.</p>}
         {isConsolidationExport && rekap.per.length === 0 && <p className="text-sm text-muted-foreground">Pilih laporan di menu Konsolidasi untuk membuat rekap.</p>}
         {exportMode === "detail" && format === "kas" && (
-          <table className="cash-report-table w-full table-fixed border-collapse text-xs">
+          <>
+          <table className="cash-desktop-only cash-report-table w-full table-fixed border-collapse text-xs">
             <colgroup>
               <col style={{ width: "7%" }} />
               {showDate && <col style={{ width: "14%" }} />}
@@ -371,6 +570,16 @@ function ExportPage() {
               {cashEntryCount > 0 && cashGroups.length > 1 && <tr className="border-t-2 font-bold"><td className="border p-1.5" colSpan={showDate ? 3 : 2}>TOTAL LAPORAN</td><td className="border p-1.5"><RupiahText value={cashFlow.totalPemasukan} /></td><td className="border p-1.5"><RupiahText value={cashFlow.totalPengeluaran} /></td><td className="border p-1.5"><RupiahText value={cashFlow.saldoAkhir} /></td></tr>}
             </tbody>
           </table>
+          <CashReportMobile
+            groups={cashGroups}
+            showDate={showDate}
+            entryCount={cashEntryCount}
+            total={cashFlow}
+            reportType={reportType}
+            periodLabel={periode ? namaPeriode(periode) : ""}
+            documentTitle={documentTitle}
+          />
+          </>
         )}
         {exportMode === "detail" && periode && format === "detail" && reportType === "periode" && r && (
           r.per.map(({ laporan: l, hasil: h }) => (

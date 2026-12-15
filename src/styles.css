@@ -155,8 +155,23 @@
   }
 }
 
+.cash-mobile-only { display: none; }
+
+@media screen and (max-width: 767px) {
+  .cash-desktop-only { display: none !important; }
+  .cash-hide-mobile-header { display: none !important; }
+  .cash-mobile-only {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+}
+
 @media print {
   .no-print { display: none !important; }
+  .cash-hide-mobile-header { display: block !important; }
+  .cash-desktop-only { display: table !important; }
+  .cash-mobile-only { display: none !important; }
   body { background: white; }
   .print-area { border: 0 !important; box-shadow: none !important; padding: 0 !important; overflow: visible !important; }
   main { max-width: none !important; padding: 0 !important; }

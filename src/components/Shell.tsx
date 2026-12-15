@@ -21,7 +21,7 @@ export function Shell() {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const hidePeriodeSwitcher = ["/", "/periode", "/konsolidasi"].includes(location.pathname);
+  const hidePeriodeSwitcher = ["/", "/periode", "/konsolidasi", "/export"].includes(location.pathname);
   const isAuthPage = location.pathname === "/auth" || location.pathname === "/reset-password";
 
   const signOut = async () => {
