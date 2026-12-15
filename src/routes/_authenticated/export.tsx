@@ -69,143 +69,249 @@ function CashMetric({ label, value, wide = false }: { label: string; value: numb
   );
 }
 
-function CashReportMobile({
+function MobileRupiah({ value, negative = false }: { value: number; negative?: boolean }) {
+  return (
+    <span className={`preview-rupiah ${negative ? "has-sign" : ""}`}>
+      {negative && <span className="preview-sign">−</span>}
+      <span className="preview-currency">Rp</span>
+      <span className="preview-digits">{rupiah(Math.abs(value)).slice(2).trim()}</span>
+    </span>
+  );
+}
+
+function ReportSummaryMobile({
   groups,
   showDate,
   entryCount,
   total,
-  reportType,
-  periodLabel,
-  documentTitle,
 }: {
   groups: CashGroup[];
   showDate: boolean;
   entryCount: number;
   total: ReturnType<typeof hitungArusKas>;
-  reportType: ReportType;
-  periodLabel: string;
-  documentTitle: string;
 }) {
   if (entryCount === 0) {
     return (
-      <div className="cash-mobile-only rounded-xl border bg-card p-4">
-        <h2 className="font-semibold">{documentTitle}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Tidak ada data.</p>
+      <div className="summary-preview-mobile">
+        <p className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">Tidak ada data.</p>
       </div>
     );
   }
 
   return (
-    <div className="cash-mobile-only">
-      {groups.length > 1 && (
-        <section className="rounded-lg border bg-card p-3 shadow-xs">
-          <h2 className="mb-2 font-semibold">Total Laporan</h2>
-          <div className="grid grid-cols-2 gap-2">
-            <CashMetric label="Pemasukan" value={total.totalPemasukan} />
-            <CashMetric label="Pengeluaran" value={total.totalPengeluaran} />
-            <CashMetric label="Saldo Akhir" value={total.saldoAkhir} wide />
-          </div>
-        </section>
-      )}
+    <div className="summary-preview-mobile">
       {groups.map((group) => {
-        const [reportName, groupDetail] = group.nama.split(" — ", 2);
-        const [categoryName, groupPeriod] = (groupDetail ?? "").split(" · ", 2);
-        const title = groupDetail ? reportName : group.nama;
-        const subtitle = reportType === "periode"
-          ? [periodLabel, categoryName].filter(Boolean).join(" · ")
-          : [categoryName, groupPeriod].filter(Boolean).join(" · ");
-        const incomes = group.entries.filter((entry) => entry.jenis === "transaksi" && entry.pemasukan !== 0);
-        const expenses = group.entries.filter((entry) => entry.jenis === "transaksi" && entry.pengeluaran !== 0);
+        const incomes = group.entries.filter((entry) =>
+          entry.jenis === "dana-perawatan" || (entry.jenis === "transaksi" && entry.pemasukan > 0),
+        );
+        const expenses = group.entries.filter((entry) =>
+          entry.jenis === "transaksi" && entry.pengeluaran > 0,
+        );
         const helper = group.entries.find((entry) => entry.jenis === "helper");
         const perawatan = group.entries.find((entry) => entry.jenis === "perawatan");
-        const danaPerawatan = group.entries.filter((entry) => entry.jenis === "dana-perawatan");
 
         return (
-          <section key={group.id} className="overflow-hidden rounded-xl border bg-card shadow-sm">
-            <header className="bg-primary p-3 text-primary-foreground">
-              <h2 className="font-semibold leading-tight">{title}</h2>
-              {subtitle && <p className="mt-1 text-xs opacity-85">{subtitle}</p>}
-              <div className="mt-3 border-t border-primary-foreground/20 pt-2">
-                <p className="text-[11px]">Saldo akhir</p>
-                <p className="text-xl font-bold tabular-nums">{rupiah(group.saldoAkhir)}</p>
+          <section key={group.id} className="preview-group">
+            <h2 className="preview-group-title">{group.nama}</h2>
+            <div className="preview-list">
+              {incomes.map((entry, index) => (
+                <div key={entry.id} className="preview-entry income">
+                  <div className="preview-entry-left">
+                    <span className="preview-number">{index + 1}.</span>
+                    <span className="preview-description">{entry.keterangan}
+                      {showDate && entry.tanggal && <time className="preview-entry-note">{tgl(entry.tanggal)}</time>}
+                    </span>
+                  </div>
+                  <div className="preview-entry-right">
+                    <span className="preview-kind">Pemasukan</span>
+                    <MobileRupiah value={entry.pemasukan} />
+                  </div>
+                </div>
+              ))}
+              {incomes.length === 0 && <p className="preview-empty">Tidak ada pemasukan.</p>}
+              <div className="preview-subtotal income">
+                <strong>Jumlah Pemasukan</strong>
+                <MobileRupiah value={group.subtotal.pemasukan} />
               </div>
-            </header>
-            <div className="space-y-3 bg-background p-3">
-              <section>
-                <h3 className="mb-1 text-sm font-semibold">Rincian pemasukan</h3>
-                {incomes.length === 0 && <p className="py-2 text-xs text-muted-foreground">Tidak ada pemasukan.</p>}
-                {incomes.map((entry) => (
-                  <div key={entry.id} className="flex items-start justify-between gap-3 border-b py-2 text-xs">
-                    <div className="min-w-0">
-                      <p className="break-words">{entry.keterangan}</p>
-                      {showDate && entry.tanggal && <time className="mt-0.5 block text-[10px] text-muted-foreground">{tgl(entry.tanggal)}</time>}
-                    </div>
-                    <span className="shrink-0 font-medium tabular-nums text-emerald-700">+{rupiah(entry.pemasukan)}</span>
-                  </div>
-                ))}
-                {danaPerawatan.map((entry) => (
-                  <div key={entry.id} className="flex items-start justify-between gap-3 border-b py-2 text-xs">
-                    <p className="break-words">{entry.keterangan}</p>
-                    <span className="shrink-0 font-medium tabular-nums text-emerald-700">+{rupiah(entry.pemasukan)}</span>
-                  </div>
-                ))}
-                <div className="flex justify-between gap-3 py-2 text-sm font-semibold">
-                  <span>Total pemasukan</span>
-                  <span className="shrink-0 tabular-nums text-emerald-700">{rupiah(group.subtotal.pemasukan)}</span>
-                </div>
-              </section>
 
-              <section>
-                <h3 className="mb-1 text-sm font-semibold">Rincian pengeluaran</h3>
-                {expenses.length === 0 && !helper && <p className="py-2 text-xs text-muted-foreground">Tidak ada pengeluaran.</p>}
-                {expenses.map((entry) => (
-                  <div key={entry.id} className="flex items-start justify-between gap-3 border-b py-2 text-xs">
-                    <div className="min-w-0">
-                      <p className="break-words">{entry.keterangan}</p>
-                      {showDate && entry.tanggal && <time className="mt-0.5 block text-[10px] text-muted-foreground">{tgl(entry.tanggal)}</time>}
-                    </div>
-                    <span className="shrink-0 font-medium tabular-nums text-red-600">-{rupiah(entry.pengeluaran)}</span>
+              {expenses.map((entry, index) => (
+                <div key={entry.id} className="preview-entry expense">
+                  <div className="preview-entry-left">
+                    <span className="preview-number">{index + 1}.</span>
+                    <span className="preview-description">{entry.keterangan}
+                      {showDate && entry.tanggal && <time className="preview-entry-note">{tgl(entry.tanggal)}</time>}
+                    </span>
                   </div>
-                ))}
-                {helper && (
-                  <div className="flex items-start justify-between gap-3 border-t-2 border-amber-300 bg-amber-50 px-2 py-2 text-xs text-amber-950">
-                    <div className="min-w-0">
-                      <p className="break-words">{helper.keterangan}</p>
-                      <p className="mt-0.5 text-[10px] text-amber-800">Dihitung dari total pemasukan {rupiah(group.subtotal.pemasukan)}</p>
-                    </div>
-                    <span className="shrink-0 font-medium tabular-nums text-amber-700">-{rupiah(helper.pengeluaran)}</span>
+                  <div className="preview-entry-right">
+                    <span className="preview-kind">Pengeluaran</span>
+                    <MobileRupiah value={entry.pengeluaran} />
                   </div>
-                )}
-                <div className="flex justify-between gap-3 py-2 text-sm font-semibold">
-                  <span>Total pengeluaran</span>
-                  <span className="shrink-0 tabular-nums text-red-600">{rupiah(group.subtotal.pengeluaran)}</span>
                 </div>
-              </section>
-
-              <section>
-                <div className="flex justify-between gap-3 border-t-2 border-primary/30 bg-accent/70 px-2 py-2 text-xs font-bold">
-                  <span>Saldo sebelum perawatan</span>
-                  <span className="shrink-0 tabular-nums">{rupiah(group.subtotal.saldo)}</span>
-                </div>
-                {perawatan && (
-                  <div className="flex items-start justify-between gap-3 border-t-2 border-primary/30 bg-accent/40 px-2 py-2 text-xs">
-                    <div className="min-w-0">
-                      <p className="break-words text-[10px] text-muted-foreground">{perawatan.keterangan}</p>
-                      <p className="mt-0.5">Biaya perawatan</p>
-                    </div>
-                    <span className="shrink-0 self-end font-medium tabular-nums text-red-600">-{rupiah(perawatan.pengeluaran)}</span>
+              ))}
+              {helper && (
+                <div className="preview-entry expense preview-helper">
+                  <div className="preview-entry-left">
+                    <span className="preview-number">–</span>
+                    <span className="preview-description">
+                      {helper.keterangan}
+                      <small className="preview-entry-note">Dihitung dari jumlah pemasukan {rupiah(group.subtotal.pemasukan)}</small>
+                    </span>
                   </div>
-                )}
-              </section>
-              <footer className="rounded-lg bg-primary p-3 text-primary-foreground">
-                <p className="text-[10px] font-medium uppercase">Saldo akhir</p>
-                <p className="mt-0.5 text-xl font-bold tabular-nums">{rupiah(group.saldoAkhir)}</p>
-              </footer>
+                  <div className="preview-entry-right">
+                    <span className="preview-kind">Pengeluaran</span>
+                    <MobileRupiah value={helper.pengeluaran} />
+                  </div>
+                </div>
+              )}
+              {expenses.length === 0 && !helper && <p className="preview-empty">Tidak ada pengeluaran.</p>}
+              <div className="preview-subtotal expense">
+                <strong>Jumlah Pengeluaran</strong>
+                <MobileRupiah value={group.subtotal.pengeluaran} />
+              </div>
+            </div>
+            <div className="preview-balance">
+              <h3 className="preview-balance-heading">Perhitungan Saldo</h3>
+              {perawatan && (
+                <div className="preview-balance-line before">
+                  <span>Saldo Sebelum Perawatan</span>
+                  <MobileRupiah value={group.subtotal.saldo} />
+                </div>
+              )}
+              {perawatan && (
+                <div className="preview-balance-line adjustment">
+                  <span className="preview-balance-label">
+                    {perawatan.keterangan}
+                    <small className="preview-entry-note">Dihitung dari saldo sebelum perawatan</small>
+                  </span>
+                  <MobileRupiah value={perawatan.pengeluaran} negative />
+                </div>
+              )}
+              <div className="preview-balance-line final">
+                <span>Saldo Akhir</span>
+                <MobileRupiah value={group.saldoAkhir} />
+              </div>
             </div>
           </section>
         );
       })}
+      <section className="preview-total-report">
+        <h2>TOTAL LAPORAN</h2>
+        <div className="preview-total-grid">
+          <div className="preview-total-cell">
+            <span>Total Pemasukan</span>
+            <MobileRupiah value={total.totalPemasukan} />
+          </div>
+          <div className="preview-total-cell">
+            <span>Total Pengeluaran</span>
+            <MobileRupiah value={total.totalPengeluaran} />
+          </div>
+          <div className="preview-total-cell">
+            <span>Saldo Bersih</span>
+            <MobileRupiah value={total.saldoAkhir} />
+          </div>
+        </div>
+      </section>
     </div>
+  );
+}
+
+function CashTableMobile({
+  groups,
+  showDate,
+  entryCount,
+  total,
+}: {
+  groups: CashGroup[];
+  showDate: boolean;
+  entryCount: number;
+  total: ReturnType<typeof hitungArusKas>;
+}) {
+  return (
+    <table className="cash-table-mobile">
+      <colgroup>
+        <col className="cash-mobile-number-column" />
+        <col />
+        <col className="cash-mobile-amount-column" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th>No.</th>
+          <th>Keterangan</th>
+          <th>Nominal</th>
+        </tr>
+      </thead>
+      <tbody>
+        {entryCount === 0 && <tr><td colSpan={3} className="text-center text-muted-foreground">Tidak ada data.</td></tr>}
+        {groups.map((group) => {
+          let nomor = 0;
+          const transactions = group.entries.filter((entry) => entry.jenis === "transaksi");
+          const helper = group.entries.find((entry) => entry.jenis === "helper");
+          const perawatan = group.entries.find((entry) => entry.jenis === "perawatan");
+          const danaPerawatan = group.entries.filter((entry) => entry.jenis === "dana-perawatan");
+
+          return (
+            <Fragment key={group.id}>
+              <tr className="cash-mobile-group">
+                <th colSpan={3}>{group.nama}</th>
+              </tr>
+              {transactions.map((entry) => (
+                <tr key={entry.id}>
+                  <td className="cash-mobile-number">{++nomor}</td>
+                  <td>
+                    {entry.keterangan}
+                    {showDate && entry.tanggal && <time className="cash-mobile-date">{tgl(entry.tanggal)}</time>}
+                  </td>
+                  <td className="cash-mobile-amount">{rupiah(entry.pemasukan || entry.pengeluaran)}</td>
+                </tr>
+              ))}
+              {helper && (
+                <tr>
+                  <td></td>
+                  <td>{helper.keterangan}</td>
+                  <td className="cash-mobile-amount">{rupiah(helper.pengeluaran)}</td>
+                </tr>
+              )}
+              {danaPerawatan.map((entry) => (
+                <tr key={entry.id}>
+                  <td></td>
+                  <td>{entry.keterangan}</td>
+                  <td className="cash-mobile-amount">{rupiah(entry.pemasukan)}</td>
+                </tr>
+              ))}
+              <tr className="cash-mobile-total">
+                <th colSpan={2}>Jumlah</th>
+                <td>{rupiah(group.subtotal.saldo)}</td>
+              </tr>
+              {perawatan && (
+                <>
+                  <tr>
+                    <td></td>
+                    <td>{perawatan.keterangan}</td>
+                    <td className="cash-mobile-amount">{rupiah(perawatan.pengeluaran)}</td>
+                  </tr>
+                  <tr className="cash-mobile-balance">
+                    <th colSpan={2}>Saldo Akhir</th>
+                    <td>{rupiah(group.saldoAkhir)}</td>
+                  </tr>
+                </>
+              )}
+              {!perawatan && (
+                <tr className="cash-mobile-balance">
+                  <th colSpan={2}>Saldo Akhir</th>
+                  <td>{rupiah(group.saldoAkhir)}</td>
+                </tr>
+              )}
+            </Fragment>
+          );
+        })}
+        {entryCount > 0 && groups.length > 0 && (
+          <tr className="cash-mobile-balance">
+            <th colSpan={2}>TOTAL LAPORAN</th>
+            <td>{rupiah(total.saldoAkhir)}</td>
+          </tr>
+        )}
+      </tbody>
+    </table>
   );
 }
 
@@ -327,7 +433,7 @@ function ExportPage() {
   const [paperSize, setPaperSize] = useState<"a4" | "f4">("a4");
   const [reportSelection, setReportSelection] = useState<string[] | null>(null);
   useEffect(() => {
-    if (isMobile && !formatManuallySelected) setFormat("kas");
+    if (isMobile && !formatManuallySelected) setFormat("detail");
   }, [isMobile, formatManuallySelected]);
   const periode = periodeList.find((p) => p.id === periodeId) ?? periodeList[0] ?? null;
   const r = periode ? hitungPeriode(periode) : null;
@@ -489,8 +595,8 @@ function ExportPage() {
           font-size: 8pt;
         }
       }`}</style>
-      <article className={`print-area report-print-area overflow-x-auto rounded-xl border bg-card shadow-xs ${exportMode === "detail" && format === "kas" ? "p-0 sm:p-6" : "p-4 sm:p-6"}`}>
-        <header className={`mb-4 border-b-2 border-primary pb-3 text-center ${exportMode === "detail" && format === "kas" && cashEntryCount > 0 ? "cash-hide-mobile-header" : ""}`}>
+      <article className={`print-area report-print-area overflow-x-auto rounded-xl border bg-card shadow-xs ${exportMode === "detail" ? "p-0 sm:p-6" : "p-4 sm:p-6"}`}>
+        <header className={`mb-4 border-b-2 border-primary pb-3 text-center ${exportMode === "detail" ? "px-3 pt-4 sm:px-0 sm:pt-0" : ""}`}>
           <h1 className="text-2xl font-bold text-primary">{documentTitle}</h1>
           <p className="mt-1 text-base font-medium">{documentSubtitle}</p>
           {isConsolidationExport && rekap.per.length > 0 && (
@@ -570,20 +676,17 @@ function ExportPage() {
               {cashEntryCount > 0 && cashGroups.length > 1 && <tr className="border-t-2 font-bold"><td className="border p-1.5" colSpan={showDate ? 3 : 2}>TOTAL LAPORAN</td><td className="border p-1.5"><RupiahText value={cashFlow.totalPemasukan} /></td><td className="border p-1.5"><RupiahText value={cashFlow.totalPengeluaran} /></td><td className="border p-1.5"><RupiahText value={cashFlow.saldoAkhir} /></td></tr>}
             </tbody>
           </table>
-          <CashReportMobile
+          <CashTableMobile
             groups={cashGroups}
             showDate={showDate}
             entryCount={cashEntryCount}
             total={cashFlow}
-            reportType={reportType}
-            periodLabel={periode ? namaPeriode(periode) : ""}
-            documentTitle={documentTitle}
           />
           </>
         )}
         {exportMode === "detail" && periode && format === "detail" && reportType === "periode" && r && (
           r.per.map(({ laporan: l, hasil: h }) => (
-            <section key={l.id} className="mb-5">
+            <section key={l.id} className="summary-desktop-only mb-5">
               <h2 className="mb-2 font-bold">{l.nama}</h2>
               {h.kategori.map(({ kategori: k, hasil: kh }) => (
                 <section key={k.id} className="mb-4 break-inside-avoid-page">
@@ -600,7 +703,7 @@ function ExportPage() {
         )}
         {exportMode === "detail" && format === "detail" && reportType === "operasional" && (
           laporanDipilih.map(({ periode: p, laporan: l }) => (
-            <section key={l.id} className="mb-5 break-inside-avoid-page">
+            <section key={l.id} className="summary-desktop-only mb-5 break-inside-avoid-page">
               <h2 className="mb-2 font-bold">{l.nama} <span className="font-normal">— {namaPeriode(p)}</span></h2>
               {l.kategori.map((k) => (
                 <div key={k.id}>
@@ -614,11 +717,19 @@ function ExportPage() {
         )}
         {exportMode === "detail" && format === "detail" && reportType === "perawatan" && (
           laporanDipilih.map(({ periode: p, laporan: l }) => (
-            <section key={l.id} className="mb-5 break-inside-avoid-page">
+            <section key={l.id} className="summary-desktop-only mb-5 break-inside-avoid-page">
               <h2 className="mb-2 font-bold">{l.nama} <span className="font-normal">— {namaPeriode(p)}</span></h2>
               <Rows rows={l.kategori.map((k) => [`Dana Perawatan ${k.nama}`, hitungKategori(k).perawatan])} />
             </section>
           ))
+        )}
+        {exportMode === "detail" && format === "detail" && canExport && (
+          <ReportSummaryMobile
+            groups={cashGroups}
+            showDate={showDate}
+            entryCount={cashEntryCount}
+            total={cashFlow}
+          />
         )}
         {includeDetails && rekap.per.map(({ periode: p, laporan, hasil }) => (
           <section key={laporan.id} className="mb-6 break-inside-avoid-page">
