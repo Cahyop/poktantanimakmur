@@ -1,6 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { dataAwal, type KonsolidasiData, type KonsolidasiKartu, type LedgerData, type Periode } from "./ledger";
-import { localStorageLedgerRepository, type LedgerRepository } from "./ledger-repository";
+import type { LedgerRepository } from "./ledger-repository";
+import { CloudLedgerRepository } from "./cloud-ledger-repository";
+import { useAuth } from "./auth";
 
 const kartuAwal: KonsolidasiKartu = {
   id: "loading",
@@ -25,11 +27,17 @@ const LedgerCtx = createContext<Ctx | null>(null);
 
 export function LedgerProvider({
   children,
-  repository = localStorageLedgerRepository,
+  repository: injectedRepository,
 }: {
   children: ReactNode;
   repository?: LedgerRepository;
 }) {
+  const { user, loading: authLoading } = useAuth();
+  const cloudRepository = useMemo(
+    () => user ? new CloudLedgerRepository(user.id) : null,
+    [user],
+  );
+  const repository = injectedRepository ?? cloudRepository;
   const [data, setData] = useState<LedgerData>({ periode: [], selectedId: null,
     konsolidasi: { ...kartuAwal, kartu: [kartuAwal] } });
   const [ready, setReady] = useState(false);
@@ -44,6 +52,11 @@ export function LedgerProvider({
     setReady(false);
     setLoaded(false);
     setStorageError(null);
+    if (!repository) {
+      setData({ periode: [], selectedId: null, konsolidasi: { ...kartuAwal, kartu: [kartuAwal] } });
+      setReady(!authLoading);
+      return () => { cancelled = true; };
+    }
     const load = async () => {
       try {
         const saved = await repository.load();
@@ -52,17 +65,17 @@ export function LedgerProvider({
         setLoaded(true);
       } catch (error) {
         console.error("Gagal memuat data Ledger dari penyimpanan.", error);
-        if (!cancelled) setStorageError("Data gagal dimuat dari penyimpanan. Data tidak diubah; silakan coba lagi.");
+        if (!cancelled) setStorageError("Data gagal dimuat dari akun online. Data tidak diubah; periksa koneksi lalu coba lagi.");
       } finally {
         if (!cancelled) setReady(true);
       }
     };
     void load();
     return () => { cancelled = true; };
-  }, [repository, loadAttempt]);
+  }, [repository, loadAttempt, authLoading]);
 
   useEffect(() => {
-    if (!ready || !loaded) return;
+    if (!ready || !loaded || !repository) return;
     const snapshot = data;
     const save = saveQueue.current.catch(() => undefined).then(() => repository.save(snapshot));
     saveQueue.current = save;
@@ -70,7 +83,7 @@ export function LedgerProvider({
       () => setStorageError(null),
       (error: unknown) => {
         console.error("Gagal menyimpan data Ledger.", error);
-        setStorageError("Data gagal disimpan. Perubahan terakhir belum terjamin tersimpan; silakan coba lagi.");
+        setStorageError("Perubahan belum tersimpan online. Cache perangkat sudah diperbarui; periksa koneksi lalu tekan Coba lagi.");
       },
     );
   }, [data, ready, loaded, repository, saveAttempt]);

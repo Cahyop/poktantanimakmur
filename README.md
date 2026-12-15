@@ -7,8 +7,9 @@ Buat aplikasi yang benar-benar berfungsi, bukan sekadar desain UI atau prototype
 ### 1. Teknologi dan batasan
 - Gunakan React + Vite.
 - Gunakan Tailwind CSS.
-- Gunakan LocalStorage untuk menyimpan seluruh data.
-- Tidak perlu Supabase, database eksternal, login, autentikasi, atau backend.
+- Gunakan Lovable Cloud untuk menyimpan data per pengguna agar dapat dibuka dari perangkat mana pun.
+- Seluruh halaman laporan memerlukan login email/password; data setiap akun bersifat pribadi.
+- Impor data LocalStorage lama pada login pertama tanpa menghapus atau menimpa nilai aslinya; simpan cache lokal terpisah per pengguna.
 - Pastikan data tetap tersimpan setelah browser ditutup dan dibuka kembali.
 - Gunakan Bahasa Indonesia.
 - Desain modern, profesional, bersih, dan mobile-first.

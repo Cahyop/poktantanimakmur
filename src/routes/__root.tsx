@@ -12,7 +12,9 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { LedgerProvider } from "../lib/store";
+import { AuthProvider } from "../lib/auth";
 import { Shell } from "../components/Shell";
+import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
   return (
@@ -124,10 +126,13 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Shell renders <Outlet /> for nested routes. */}
-      <LedgerProvider>
-        <Shell />
-      </LedgerProvider>
+      <AuthProvider queryClient={queryClient}>
+        {/* Shell renders <Outlet /> for nested routes. */}
+        <LedgerProvider>
+          <Shell />
+          <Toaster />
+        </LedgerProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

@@ -3,7 +3,7 @@ import { PageTitle, StatCard } from "@/components/common";
 import { hitungKonsolidasiKartu, namaPeriode, rupiah } from "@/lib/ledger";
 import { useLedger } from "@/lib/store";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_authenticated/")({
   head: () => ({ meta: [{ title: "Dashboard — CombiLedger" },
     { name: "description", content: "Saldo terkini operasional dan Perawatan dari kartu konsolidasi terbaru." },
     { property: "og:title", content: "Dashboard — CombiLedger" },

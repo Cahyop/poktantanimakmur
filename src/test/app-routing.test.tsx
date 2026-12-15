@@ -14,4 +14,12 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it("keeps the dashboard behind authentication while auth and password reset stay public", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+    expect(router.matchRoutes("/").map((match) => match.routeId)).toContain("/_authenticated/");
+    expect(router.matchRoutes("/auth").at(-1)?.routeId).toBe("/auth");
+    expect(router.matchRoutes("/reset-password").at(-1)?.routeId).toBe("/reset-password");
+  });
 });

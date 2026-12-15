@@ -8,7 +8,7 @@ import { hitungArusKas, hitungKategori, hitungKonsolidasi, hitungKonsolidasiArus
 import { konsolidasiToCsv, reportCashGroups, reportToCsv, type ConsolidationRecapType, type ReportFormat, type ReportType } from "@/lib/csv";
 import { useLedger } from "@/lib/store";
 
-export const Route = createFileRoute("/export")({
+export const Route = createFileRoute("/_authenticated/export")({
   head: () => ({ meta: [{ title: "Export — CombiLedger" },
     { name: "description", content: "Cetak dan ekspor rekap laporan terpilih, Biaya Operasional, dan Khusus Perawatan Combi." },
     { property: "og:title", content: "Export — CombiLedger" },

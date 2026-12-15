@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { hitungKonsolidasi } from "@/lib/ledger";
 import { useLedger } from "@/lib/store";
 
-export const Route = createFileRoute("/pengeluaran")({
+export const Route = createFileRoute("/_authenticated/pengeluaran")({
   head: () => ({ meta: [{ title: "Pengeluaran Konsolidasi — CombiLedger" },
     { name: "description", content: "Catat Biaya Operasional dan pengeluaran Khusus Perawatan Combi untuk laporan terpilih." },
     { property: "og:title", content: "Pengeluaran Konsolidasi — CombiLedger" },

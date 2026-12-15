@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { BULAN, namaPeriode, uid } from "@/lib/ledger";
 import { useLedger } from "@/lib/store";
 
-export const Route = createFileRoute("/periode")({
+export const Route = createFileRoute("/_authenticated/periode")({
   head: () => ({ meta: [{ title: "Periode & Laporan — CombiLedger" },
     { name: "description", content: "Kelola periode serta laporan pekerjaan dan transaksi di dalamnya." },
     { property: "og:title", content: "Periode & Laporan — CombiLedger" },

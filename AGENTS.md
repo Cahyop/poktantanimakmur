@@ -30,7 +30,8 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- All ledger data lives in localStorage via `src/lib/store.tsx` (LedgerProvider in __root); loaded in useEffect to stay SSR-safe.
+- Ledger data is stored per user in Lovable Cloud through `CloudLedgerRepository`; `src/lib/store.tsx` loads it in useEffect and keeps a user-scoped local cache. Never overwrite or delete the original `combiledger:v1` LocalStorage value during import.
+- All financial pages live under `_authenticated`; only `/auth` and `/reset-password` are public. Browser database access uses the generated client with owner-scoped RLS, never the admin client.
 - Financial formulas live only in `src/lib/ledger.ts` (tested in src/test/ledger.test.ts); pages never recompute them inline.
 - Each menu item is its own route file; shared layout is `src/components/Shell.tsx`.
 - Reports contain category records; calculate each category before summing report and period totals to avoid applying percentages twice.

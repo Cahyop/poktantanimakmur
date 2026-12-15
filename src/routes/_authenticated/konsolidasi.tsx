@@ -14,7 +14,7 @@ import {
 } from "@/lib/ledger";
 import { useLedger } from "@/lib/store";
 
-export const Route = createFileRoute("/konsolidasi")({
+export const Route = createFileRoute("/_authenticated/konsolidasi")({
   head: () => ({
     meta: [
       { title: "Konsolidasi Laporan — CombiLedger" },
@@ -225,7 +225,7 @@ function Konsolidasi() {
               mengikuti pilihan di bawah.
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Perubahan tersimpan otomatis di perangkat.
+              Perubahan tersimpan otomatis di akun dan dapat dibuka dari perangkat lain.
             </p>
           </section>
 
