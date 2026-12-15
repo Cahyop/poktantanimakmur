@@ -20,7 +20,9 @@ export function AuthProvider({ children, queryClient }: { children: ReactNode; q
     let active = true;
     void supabase.auth.getUser().then(({ data, error }) => {
       if (!active) return;
-      if (error) console.error("Gagal memeriksa sesi login.", error);
+      if (error && error.name !== "AuthSessionMissingError") {
+        console.error("Gagal memeriksa sesi login.", error);
+      }
       setUser(error ? null : data.user);
       setLoading(false);
     });

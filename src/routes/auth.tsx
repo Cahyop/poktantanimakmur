@@ -18,9 +18,9 @@ export const Route = createFileRoute("/auth")({
     typeof search["redirect"] === "string" ? { redirect: search["redirect"] } : {},
   head: () => ({
     meta: [
-      { title: "Masuk Admin — CombiLedger" },
+      { title: "Masuk Panel Admin — CombiLedger" },
       { name: "description", content: "Masuk sebagai administrator untuk mengelola laporan keuangan Combi." },
-      { property: "og:title", content: "Masuk Admin — CombiLedger" },
+      { property: "og:title", content: "Masuk Panel Admin — CombiLedger" },
       { property: "og:description", content: "Masuk sebagai administrator untuk mengelola laporan keuangan Combi." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -82,7 +82,7 @@ function AuthPage() {
     }
   };
 
-  const title = mode === "login" ? "Masuk Admin" : "Atur ulang kata sandi";
+  const title = mode === "login" ? "Masuk Panel Admin" : "Atur ulang kata sandi";
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10">

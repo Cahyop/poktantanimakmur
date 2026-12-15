@@ -63,7 +63,7 @@ export function Shell() {
             </>
           ) : (
             <Button asChild variant="ghost" size="sm" className="w-full justify-start hover:bg-sidebar-accent hover:text-sidebar-foreground">
-              <Link to="/auth"><LogIn className="h-4 w-4" /> Masuk Admin</Link>
+              <Link to="/auth"><LogIn className="h-4 w-4" /> Masuk Panel Admin</Link>
             </Button>
           )}
         </div>
@@ -91,8 +91,8 @@ export function Shell() {
                 <LogOut className="h-4 w-4" />
               </Button>
             ) : (
-              <Button asChild variant="ghost" size="icon" aria-label="Masuk Admin" className="ml-auto shrink-0 md:hidden">
-                <Link to="/auth"><LogIn className="h-4 w-4" /></Link>
+              <Button asChild variant="ghost" size="sm" className="ml-auto shrink-0 md:hidden">
+                <Link to="/auth"><LogIn className="h-4 w-4" /> Masuk Admin</Link>
               </Button>
             )}
           </div>
