@@ -68,7 +68,7 @@ export function Shell() {
           )}
         </div>
       </aside>
-      <div className="min-w-0 flex-1 pb-24 md:pb-8">
+      <div className="min-w-0 flex-1 pb-36 md:pb-8">
         <header className={`no-print sticky top-0 z-20 border-b bg-card/95 backdrop-blur ${hidePeriodeSwitcher ? "md:hidden" : ""}`}>
           <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-8">
             <div className="min-w-0 font-bold text-primary md:hidden">CombiLedger</div>
@@ -118,7 +118,7 @@ export function Shell() {
           )}
         </main>
       </div>
-      <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-sidebar text-sidebar-foreground md:hidden">
+      <nav className="no-print fixed inset-x-0 bottom-12 z-30 grid grid-cols-4 border-t bg-sidebar text-sidebar-foreground md:hidden">
         {MENU.map((m) => (
           <Link key={m.to} to={m.to} activeOptions={{ exact: m.to === "/" }}
             className="flex flex-col items-center gap-1 px-1 py-2 text-[10px] opacity-70"
