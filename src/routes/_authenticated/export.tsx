@@ -8,7 +8,7 @@ import { ambilStatistikExport, catatExport } from "@/lib/export-log";
 import { teksStatistikExport, type ExportFormat, type IdentitasExport } from "@/lib/export-rules";
 import { PageTitle } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { hitungArusKas, hitungKategori, hitungKonsolidasi, hitungKonsolidasiArusKas, hitungPeriode, namaPeriode, rupiah, type Tx } from "@/lib/ledger";
+import { denganKartuKonsolidasi, hitungArusKas, hitungKategori, hitungKonsolidasi, hitungKonsolidasiArusKas, hitungPeriode, namaPeriode, rupiah, type Tx } from "@/lib/ledger";
 import { denganIdentitasCsv, konsolidasiToCsv, reportCashGroups, reportToCsv, type CashGroup, type ConsolidationRecapType, type ReportFormat, type ReportType } from "@/lib/csv";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLedger } from "@/lib/store";
@@ -437,6 +437,7 @@ function ExportPage() {
   const [showDate, setShowDate] = useState(true);
   const [paperSize, setPaperSize] = useState<"a4" | "f4">("a4");
   const [reportSelection, setReportSelection] = useState<string[] | null>(null);
+  const [kartuEksporId, setKartuEksporId] = useState(data.konsolidasi.id);
   const queryClient = useQueryClient();
   const [dialogFormat, setDialogFormat] = useState<ExportFormat | null>(null);
   const [riwayatOpen, setRiwayatOpen] = useState(false);
@@ -446,9 +447,16 @@ function ExportPage() {
   useEffect(() => {
     if (isMobile && !formatManuallySelected) setFormat("detail");
   }, [isMobile, formatManuallySelected]);
+  const kartuTersedia = data.konsolidasi.kartu.length > 0
+    ? data.konsolidasi.kartu
+    : [data.konsolidasi];
+  const kartuEkspor = kartuTersedia.find((kartu) => kartu.id === kartuEksporId)
+    ?? kartuTersedia.find((kartu) => kartu.id === data.konsolidasi.id)
+    ?? kartuTersedia[0]!;
+  const dataKonsolidasiEkspor = denganKartuKonsolidasi(data, kartuEkspor.id);
   const periode = periodeList.find((p) => p.id === periodeId) ?? periodeList[0] ?? null;
   const r = periode ? hitungPeriode(periode) : null;
-  const rekap = hitungKonsolidasi(data);
+  const rekap = hitungKonsolidasi(dataKonsolidasiEkspor);
   const laporanTersedia = periodeList.flatMap((p) => p.laporan.map((laporan) => ({ periode: p, laporan })));
   const semuaLaporanId = laporanTersedia.map(({ laporan }) => laporan.id);
   const laporanIdDipilih = (reportSelection ?? semuaLaporanId).filter((id) => semuaLaporanId.includes(id));
@@ -464,14 +472,14 @@ function ExportPage() {
     if (!canExport) return;
     const csvDasar = exportMode === "detail"
       ? reportToCsv(data, reportType === "periode" ? periode : null, reportType, format, showDate, laporanIdDipilih)
-      : konsolidasiToCsv(data, includeDetails, showDate, recapType, format);
+      : konsolidasiToCsv(dataKonsolidasiEkspor, includeDetails, showDate, recapType, format);
     const csvContent = identitas ? denganIdentitasCsv(csvDasar, identitas) : csvDasar;
     const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = exportMode === "detail"
       ? `CombiLedger-${reportType}${reportType === "periode" && periode ? `-${periode.bulan}-${periode.tahun}` : ""}.csv`
-      : `CombiLedger-${data.konsolidasi.nama.trim() || "Konsolidasi"}-${recapType}.csv`;
+      : `CombiLedger-${kartuEkspor.nama.trim() || "Konsolidasi"}-${recapType}.csv`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -481,9 +489,9 @@ function ExportPage() {
   const isConsolidationExport = exportMode !== "detail";
   const recapType: ConsolidationRecapType = exportMode.includes("perawatan") ? "perawatan" : "operasional";
   const includeDetails = exportMode.startsWith("detail-rekap");
-  const consolidationCashFlow = isConsolidationExport ? hitungKonsolidasiArusKas(data, recapType) : null;
+  const consolidationCashFlow = isConsolidationExport ? hitungKonsolidasiArusKas(dataKonsolidasiEkspor, recapType) : null;
   const documentTitle = isConsolidationExport
-    ? `CombiLedger — ${data.konsolidasi.nama.trim() || "Konsolidasi"}`
+    ? `CombiLedger — ${kartuEkspor.nama.trim() || "Konsolidasi"}`
     : `CombiLedger — ${singleReportName ?? reportTitle}`;
   const documentSubtitle = isConsolidationExport
     ? recapType === "operasional" ? "Rekap Operasional / Saldo Umum" : "Rekap Perawatan"
@@ -500,7 +508,7 @@ function ExportPage() {
     : reportType === "periode" ? periode !== null : laporanDipilih.length > 0;
 
   const laporanKey = isConsolidationExport
-    ? `${exportMode}:${data.konsolidasi.id}`
+    ? `${exportMode}:${kartuEkspor.id}`
     : `detail:${reportType}:${reportType === "periode" ? periode?.id ?? "kosong" : "lintas-periode"}`;
   const statistik = useQuery({
     queryKey: ["export-statistik", laporanKey],
@@ -560,6 +568,21 @@ function ExportPage() {
               <option value="detail-rekap-perawatan">Detail + Rekap Perawatan</option>
             </select>
           </label>
+          {isConsolidationExport && (
+            <label className="text-sm font-medium">Pilih kartu konsolidasi
+              <select
+                className="mt-1 block w-full rounded-md border bg-background px-3 py-2"
+                value={kartuEkspor.id}
+                onChange={(event) => setKartuEksporId(event.target.value)}
+              >
+                {kartuTersedia.map((kartu, index) => (
+                  <option key={kartu.id} value={kartu.id}>
+                    {kartu.nama.trim() || `Konsolidasi ${index + 1}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {exportMode === "detail" && <label className="text-sm font-medium">Jenis laporan
             <select className="mt-1 block w-full rounded-md border bg-background px-3 py-2" value={reportType} onChange={(e) => setReportType(e.target.value as ReportType)}>
               <option value="periode">Laporan Periode</option>
@@ -646,7 +669,7 @@ function ExportPage() {
         {canEdit && <RiwayatExportDialog open={riwayatOpen} onClose={() => setRiwayatOpen(false)} />}
         <p className="mb-2 text-sm text-muted-foreground">
           {isConsolidationExport
-            ? `${documentSubtitle} mengikuti nama dan ${rekap.per.length} laporan terpilih di menu Konsolidasi.`
+            ? `${documentSubtitle} memakai kartu ${kartuEkspor.nama} dengan ${rekap.per.length} laporan terpilih.`
             : "Pada dialog cetak, pilih “Simpan sebagai PDF”. Setiap baris format Kas diberi nomor urut otomatis."}
         </p>
       </div>
@@ -682,7 +705,7 @@ function ExportPage() {
         </header>
         {exportMode === "detail" && reportType === "periode" && !periode && <p className="text-sm">Belum ada periode.</p>}
         {exportMode === "detail" && reportType !== "periode" && laporanDipilih.length === 0 && <p className="text-sm text-muted-foreground">Pilih laporan yang ingin disertakan.</p>}
-        {isConsolidationExport && rekap.per.length === 0 && <p className="text-sm text-muted-foreground">Pilih laporan di menu Konsolidasi untuk membuat rekap.</p>}
+        {isConsolidationExport && rekap.per.length === 0 && <p className="text-sm text-muted-foreground">Pilih laporan pada kartu {kartuEkspor.nama} di menu Konsolidasi, atau pilih kartu lain.</p>}
         {exportMode === "detail" && format === "kas" && (
           <>
           <table className="cash-desktop-only cash-report-table w-full table-fixed border-collapse text-xs">
@@ -841,7 +864,7 @@ function ExportPage() {
                     ["Biaya Operasional Konsolidasi", rekap.totalBiayaOperasional],
                     ["Saldo Akhir Umum", rekap.saldoAkhir, true],
                   ]} />
-                  <TxPrint title="Rincian Biaya Operasional Konsolidasi" txs={data.konsolidasi.biayaOperasional} showDate={showDate} />
+                  <TxPrint title="Rincian Biaya Operasional Konsolidasi" txs={dataKonsolidasiEkspor.konsolidasi.biayaOperasional} showDate={showDate} />
                 </>
               )}
             </section>
@@ -860,7 +883,7 @@ function ExportPage() {
                     ["Pengeluaran Khusus Perawatan Combi", rekap.totalPengeluaranPerawatan],
                     ["Saldo Akhir Khusus Perawatan", rekap.saldoAkhirPerawatan, true],
                   ]} />
-                  <TxPrint title="Rincian Pengeluaran Khusus Perawatan Combi" txs={data.konsolidasi.perawatanCombi} showDate={showDate} />
+                  <TxPrint title="Rincian Pengeluaran Khusus Perawatan Combi" txs={dataKonsolidasiEkspor.konsolidasi.perawatanCombi} showDate={showDate} />
                 </>
               )}
             </section>

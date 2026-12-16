@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { konsolidasiToCsv, reportCashGroups, reportToCsv } from "@/lib/csv";
-import type { LedgerData, Tx } from "@/lib/ledger";
+import { denganKartuKonsolidasi, type LedgerData, type Tx } from "@/lib/ledger";
 
 const kartuAwal = {
   id: "kartu-awal",
@@ -270,5 +270,34 @@ describe("format kas", () => {
     const perawatanKas = konsolidasiToCsv(dataDenganSaldoAwal, false, false, "perawatan", "kas");
     expect(perawatanKas).toContain(";Saldo Awal;;;50000");
     expect(perawatanKas).toContain(";Saldo Akhir;;;190000");
+  });
+
+  it("membuat export dari kartu yang dipilih tanpa mengganti kartu aktif", () => {
+    const kartuPertama = {
+      ...kartuAwal,
+      id: "kartu-pertama",
+      nama: "Rekap Pertama",
+      laporanTerpilih: ["laporan"],
+      biayaOperasional: [{ id: "biaya-pertama", tanggal: "2026-03-10", keterangan: "Biaya kartu pertama", nominal: 2_000 }],
+    };
+    const kartuKedua = {
+      ...kartuAwal,
+      id: "kartu-kedua",
+      nama: "Rekap Kedua",
+      laporanTerpilih: ["laporan"],
+      biayaOperasional: [{ id: "biaya-kedua", tanggal: "2026-03-11", keterangan: "Biaya kartu kedua", nominal: 5_000 }],
+    };
+    const dataMultiKartu: LedgerData = {
+      ...data,
+      konsolidasi: { ...kartuKedua, kartu: [kartuPertama, kartuKedua] },
+    };
+
+    const dataExport = denganKartuKonsolidasi(dataMultiKartu, kartuPertama.id);
+    const csv = konsolidasiToCsv(dataExport, false, false, "operasional");
+
+    expect(dataMultiKartu.konsolidasi.id).toBe(kartuKedua.id);
+    expect(csv).toContain("CombiLedger - Rekap Pertama");
+    expect(csv).toContain("Biaya kartu pertama");
+    expect(csv).not.toContain("Biaya kartu kedua");
   });
 });

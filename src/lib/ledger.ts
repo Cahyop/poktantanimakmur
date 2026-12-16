@@ -163,13 +163,18 @@ export function hitungKonsolidasi(data: LedgerData) {
   };
 }
 
-export function hitungKonsolidasiKartu(data: LedgerData, kartuId: string) {
-  const kartu = data.konsolidasi.kartu.find((item) => item.id === kartuId);
+export function denganKartuKonsolidasi(data: LedgerData, kartuId: string): LedgerData {
+  const kartu = data.konsolidasi.kartu.find((item) => item.id === kartuId)
+    ?? (data.konsolidasi.id === kartuId ? data.konsolidasi : undefined);
   if (!kartu) throw new Error(`Kartu konsolidasi ${kartuId} tidak ditemukan.`);
-  return hitungKonsolidasi({
+  return {
     ...data,
     konsolidasi: { ...kartu, kartu: data.konsolidasi.kartu },
-  });
+  };
+}
+
+export function hitungKonsolidasiKartu(data: LedgerData, kartuId: string) {
+  return hitungKonsolidasi(denganKartuKonsolidasi(data, kartuId));
 }
 
 // Saldo berjalan: seluruh laporan semua periode, bukan hanya yang dipilih di satu kartu konsolidasi.
