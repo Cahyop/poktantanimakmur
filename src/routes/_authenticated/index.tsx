@@ -142,7 +142,7 @@ function Dashboard() {
     <>
       <PageTitle
         title="Dashboard"
-        sub="Saldo berjalan dari saldo awal, seluruh laporan, dan transaksi konsolidasi."
+        sub="Saldo berjalan menghitung saldo awal, seluruh laporan, pemasukan lainnya, biaya operasional, dan pengeluaran perawatan."
       />
 
       {canEdit && (
@@ -168,8 +168,8 @@ function Dashboard() {
           <dl className="divide-y">
             <BalanceRow label="Saldo Awal Operasional" value={hasil.saldoAwal.operasional} />
             <BalanceRow label="Saldo Laporan Seluruh Periode" value={hasil.totalSaldoLaporan} />
-            <BalanceRow label="Pemasukan Lainnya Konsolidasi" value={hasil.totalPemasukanLainnya} />
-            <BalanceRow label="Biaya Operasional Konsolidasi" value={hasil.totalBiayaOperasional} />
+            <BalanceRow label="Pemasukan Lainnya" value={hasil.totalPemasukanLainnya} />
+            <BalanceRow label="Biaya Operasional" value={hasil.totalBiayaOperasional} />
             <BalanceRow label="Saldo Operasional Saat Ini" value={hasil.saldoOperasional} bold />
           </dl>
         </div>
