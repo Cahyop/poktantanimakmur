@@ -151,17 +151,19 @@ export function TxTable({ title, items, onChange }: { title: string; items: Tx[]
       ) : (
         <ul className="divide-y">
           {sorted.map((t) => (
-            <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-3">
+            <li key={t.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
               <div className="min-w-0">
-                <div className="truncate text-sm font-medium">{t.keterangan}</div>
+                <div className="break-words text-sm font-medium sm:truncate">{t.keterangan}</div>
                 <div className="text-xs text-muted-foreground">{new Date(t.tanggal).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })}</div>
               </div>
-              <div className="flex items-center gap-1">
-                <span className="mr-2 text-sm font-semibold tabular-nums">{rupiah(t.nominal)}</span>
-                {canEdit && <>
-                  <Button size="icon" variant="ghost" aria-label={`Edit ${t.keterangan}`} onClick={() => openForm(t)}><Pencil className="h-4 w-4" /></Button>
-                  <ConfirmDelete what={t.keterangan} onConfirm={() => onChange(items.filter((x) => x.id !== t.id))} />
-                </>}
+              <div className="flex items-center justify-between gap-2 sm:justify-end">
+                <span className="text-sm font-semibold tabular-nums">{rupiah(t.nominal)}</span>
+                {canEdit && (
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button size="icon" variant="ghost" aria-label={`Edit ${t.keterangan}`} onClick={() => openForm(t)}><Pencil className="h-4 w-4" /></Button>
+                    <ConfirmDelete what={t.keterangan} onConfirm={() => onChange(items.filter((x) => x.id !== t.id))} />
+                  </div>
+                )}
               </div>
             </li>
           ))}

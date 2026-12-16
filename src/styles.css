@@ -423,7 +423,8 @@
   body { background: white; }
   .print-area { border: 0 !important; box-shadow: none !important; padding: 0 !important; overflow: visible !important; }
   main { max-width: none !important; padding: 0 !important; }
-  .report-print-area table { font-size: 10pt !important; }
+  .report-print-area table { font-size: 11pt !important; }
+  .report-print-area thead th { text-align: center !important; }
   .report-print-area th,
   .report-print-area td { padding: 4px 5px !important; }
   .report-print-area .cash-report-table {

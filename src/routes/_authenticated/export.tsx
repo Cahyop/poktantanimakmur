@@ -668,7 +668,11 @@ function ExportPage() {
               {rekap.per.map(({ periode: p, laporan }) => `${laporan.nama} — ${namaPeriode(p)}`).join(" · ")}
             </p>
           )}
-          <p className="mt-1 text-xs text-muted-foreground">Dicetak {new Date().toLocaleDateString("id-ID", { dateStyle: "long" })}</p>
+          {canEdit && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Dicetak {new Date().toLocaleDateString("id-ID", { dateStyle: "long" })}
+            </p>
+          )}
           {identitasDokumen && (
             <p className="mt-1 text-xs">
               Diunduh oleh: <strong>{identitasDokumen.nama}</strong> — {identitasDokumen.instansi} · {identitasDokumen.waktu}
