@@ -9,6 +9,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { rupiah, sum, uid, type Tx } from "@/lib/ledger";
+import { formatNominal, parseNominal } from "@/lib/number-format";
 import { useLedger } from "@/lib/store";
 
 export function PageTitle({ title, sub, action }: { title: string; sub?: string; action?: ReactNode }) {
@@ -75,14 +76,6 @@ export function ConfirmDelete({ what, onConfirm, trigger }: { what: string; onCo
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-const formatNominal = (value: string) => {
-  const cleaned = value.replace(/[^\d,]/g, "");
-  const commaIndex = cleaned.indexOf(",");
-  const integer = commaIndex === -1 ? cleaned : cleaned.slice(0, commaIndex);
-  const decimal = commaIndex === -1 ? "" : `,${cleaned.slice(commaIndex + 1).replace(/,/g, "")}`;
-  return `${integer.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}${decimal}`;
-};
-
 function TxForm({ open, onOpenChange, initial, title, onSave }: {
   open: boolean; onOpenChange: (o: boolean) => void; initial: Tx | null; title: string; onSave: (t: Tx) => void;
 }) {
@@ -104,7 +97,7 @@ function TxForm({ open, onOpenChange, initial, title, onSave }: {
     cursorDigits.current = null;
   }, [nom]);
   const submit = () => {
-    const n = Number(nom.replace(/\./g, "").replace(",", "."));
+    const n = parseNominal(nom);
     if (!tanggal) return setErr("Tanggal wajib diisi.");
     if (!ket.trim()) return setErr("Keterangan wajib diisi.");
     if (nom.trim() === "" || !Number.isFinite(n) || n < 0) return setErr("Nominal harus angka dan tidak boleh negatif.");

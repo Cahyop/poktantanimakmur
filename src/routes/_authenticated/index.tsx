@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { PageTitle, StatCard } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { bacaSaldoAwal, hitungSaldoBerjalan, namaPeriode, rupiah, type SaldoAwal } from "@/lib/ledger";
+import { formatNominal, parseNominal } from "@/lib/number-format";
 import { useLedger } from "@/lib/store";
 
 export const Route = createFileRoute("/_authenticated/")({
@@ -15,6 +16,36 @@ export const Route = createFileRoute("/_authenticated/")({
   component: Dashboard,
 });
 
+function useSaldoAwalInput(value: number) {
+  const [nominal, setNominal] = useState(() => formatNominal(String(value).replace(".", ",")));
+  const inputRef = useRef<HTMLInputElement>(null);
+  const cursorDigits = useRef<number | null>(null);
+
+  useEffect(() => {
+    setNominal(formatNominal(String(value).replace(".", ",")));
+  }, [value]);
+
+  useLayoutEffect(() => {
+    if (cursorDigits.current === null || !inputRef.current) return;
+    let position = 0;
+    let digits = 0;
+    while (position < nominal.length && digits < cursorDigits.current) {
+      if (/\d/.test(nominal[position] ?? "")) digits++;
+      position++;
+    }
+    inputRef.current.setSelectionRange(position, position);
+    cursorDigits.current = null;
+  }, [nominal]);
+
+  const onChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    cursorDigits.current = (input.value.slice(0, input.selectionStart ?? input.value.length).match(/\d/g) ?? []).length;
+    setNominal(formatNominal(input.value));
+  };
+
+  return { nominal, inputRef, onChange };
+}
+
 function SaldoAwalForm({
   value,
   onSave,
@@ -22,21 +53,16 @@ function SaldoAwalForm({
   value: SaldoAwal;
   onSave: (saldo: SaldoAwal) => void;
 }) {
-  const [operasional, setOperasional] = useState(String(value.operasional));
-  const [perawatan, setPerawatan] = useState(String(value.perawatan));
+  const operasional = useSaldoAwalInput(value.operasional);
+  const perawatan = useSaldoAwalInput(value.perawatan);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    setOperasional(String(value.operasional));
-    setPerawatan(String(value.perawatan));
-  }, [value.operasional, value.perawatan]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const saldoOperasional = Number(operasional);
-    const saldoPerawatan = Number(perawatan);
+    const saldoOperasional = parseNominal(operasional.nominal);
+    const saldoPerawatan = parseNominal(perawatan.nominal);
     if (
-      operasional.trim() === "" || perawatan.trim() === ""
+      operasional.nominal.trim() === "" || perawatan.nominal.trim() === ""
       || !Number.isFinite(saldoOperasional) || !Number.isFinite(saldoPerawatan)
     ) {
       setError("Isi kedua saldo dengan angka yang valid.");
@@ -52,11 +78,11 @@ function SaldoAwalForm({
         <label className="block text-sm font-medium">
           Saldo Awal Operasional (Rp)
           <Input
-            type="number"
-            step="any"
+            ref={operasional.inputRef}
+            type="text"
             inputMode="decimal"
-            value={operasional}
-            onChange={(event) => setOperasional(event.target.value)}
+            value={operasional.nominal}
+            onChange={operasional.onChange}
             className="mt-1"
             required
           />
@@ -64,11 +90,11 @@ function SaldoAwalForm({
         <label className="block text-sm font-medium">
           Saldo Awal Perawatan (Rp)
           <Input
-            type="number"
-            step="any"
+            ref={perawatan.inputRef}
+            type="text"
             inputMode="decimal"
-            value={perawatan}
-            onChange={(event) => setPerawatan(event.target.value)}
+            value={perawatan.nominal}
+            onChange={perawatan.onChange}
             className="mt-1"
             required
           />
