@@ -288,7 +288,7 @@ describe("konsolidasi lintas periode", () => {
     expect(operasional.saldoAwal).toBe(100000);
     expect(operasional.saldoAkhir).toBe(hitungKonsolidasi(d).saldoAkhir);
     expect(operasional.rows).toContainEqual(expect.objectContaining({
-      kelompok: "Pemasukan Lainnya Konsolidasi",
+      kelompok: "Pemasukan Lainnya",
       pemasukan: 40000,
       pengeluaran: 0,
     }));

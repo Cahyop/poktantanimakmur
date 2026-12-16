@@ -303,9 +303,9 @@ export function konsolidasiToCsv(
       ["Sumber Saldo Tahun Lalu", r.sumberSaldoAwal === "master" ? "Saldo Awal Dashboard"
         : r.sumberSaldoAwal === "otomatis" && r.periodeSebelumnya ? `Otomatis dari ${namaPeriode(r.periodeSebelumnya)}` : "Manual"],
       ["Saldo Laporan Terpilih", r.saldoLaporanPeriode],
-      ["Pemasukan Lainnya Konsolidasi", r.totalPemasukanLainnya], []);
-    addTxRows(rows, "PEMASUKAN LAINNYA KONSOLIDASI", data.konsolidasi.pemasukanLainnya ?? [], showDate);
-    addTxRows(rows, "BIAYA OPERASIONAL KONSOLIDASI", data.konsolidasi.biayaOperasional, showDate);
+      ["Pemasukan Lainnya", r.totalPemasukanLainnya], []);
+    addTxRows(rows, "PEMASUKAN LAINNYA", data.konsolidasi.pemasukanLainnya ?? [], showDate);
+    addTxRows(rows, "BIAYA OPERASIONAL", data.konsolidasi.biayaOperasional, showDate);
     rows.push(["Saldo Akhir Umum", r.saldoAkhir]);
   } else {
     rows.push(["REKAP KHUSUS PERAWATAN COMBI"]);

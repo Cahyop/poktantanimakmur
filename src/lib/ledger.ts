@@ -241,7 +241,7 @@ export function hitungKonsolidasiArusKas(data: LedgerData, type: ConsolidationCa
       .map((tx) => ({
         id: tx.id,
         tanggal: tx.tanggal,
-        kelompok: "Pemasukan Lainnya Konsolidasi",
+        kelompok: "Pemasukan Lainnya",
         keterangan: tx.keterangan,
         pemasukan: tx.nominal,
         pengeluaran: 0,
@@ -251,7 +251,7 @@ export function hitungKonsolidasiArusKas(data: LedgerData, type: ConsolidationCa
       .map((tx) => ({
         id: tx.id,
         tanggal: tx.tanggal,
-        kelompok: type === "operasional" ? "Biaya Operasional Konsolidasi" : "Pengeluaran Khusus Perawatan Combi",
+        kelompok: type === "operasional" ? "Biaya Operasional" : "Pengeluaran Khusus Perawatan Combi",
         keterangan: tx.keterangan,
         pemasukan: 0,
         pengeluaran: tx.nominal,

@@ -166,7 +166,7 @@ describe("format kas", () => {
     expect(csvOperasional).toContain("CombiLedger - Rekap MT1");
     expect(csvOperasional).toContain("Hasil Combi MT1;Maret 2026");
     expect(csvOperasional).toContain("Saldo Hasil Combi MT1 - Dalam Desa - Maret 2026;56000");
-    expect(csvOperasional).toContain("Pemasukan Lainnya Konsolidasi;25000");
+    expect(csvOperasional).toContain("Pemasukan Lainnya;25000");
     expect(csvOperasional).toContain("Iuran tambahan");
     expect(csvOperasional).toContain("Saldo Akhir Umum;76000");
     expect(csvOperasional).toContain("Saldo Akhir Umum");
@@ -180,7 +180,7 @@ describe("format kas", () => {
     expect(csvKasOperasional).not.toContain("Saldo Tahun Lalu");
     expect(csvKasOperasional).toContain(";Hasil Combi MT1 — Maret 2026");
     expect(csvKasOperasional).toContain("1;Dalam Desa;56000;;");
-    expect(csvKasOperasional).toContain(";Pemasukan Lainnya Konsolidasi");
+    expect(csvKasOperasional).toContain(";Pemasukan Lainnya");
     expect(csvKasOperasional).toContain("1;Iuran tambahan;25000;;");
     expect(csvKasOperasional).not.toContain("1;Dalam Desa;56000;;56000");
     expect(csvKasOperasional).toContain("1;Administrasi;;5000;");
@@ -210,7 +210,7 @@ describe("format kas", () => {
     expect(csvPerawatan).toContain("PENGELUARAN KHUSUS PERAWATAN COMBI");
     expect(csvPerawatan).not.toContain("Saldo Akhir Umum");
     expect(csvPerawatan).not.toContain("Saldo Awal Perawatan");
-    expect(csvPerawatan).not.toContain("BIAYA OPERASIONAL KONSOLIDASI");
+    expect(csvPerawatan).not.toContain("BIAYA OPERASIONAL");
 
     const csvKasPerawatan = konsolidasiToCsv(dataKonsolidasi, false, false, "perawatan", "kas");
     expect(csvKasPerawatan).not.toContain("Saldo Awal");
