@@ -14,6 +14,46 @@ export type Database = {
   }
   public: {
     Tables: {
+      export_logs: {
+        Row: {
+          catatan: string | null
+          created_at: string
+          format: string
+          id: string
+          identitas_dicantumkan: boolean
+          instansi: string
+          judul: string
+          laporan_key: string
+          nama: string
+          oleh_admin: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          catatan?: string | null
+          created_at?: string
+          format: string
+          id?: string
+          identitas_dicantumkan?: boolean
+          instansi: string
+          judul: string
+          laporan_key: string
+          nama: string
+          oleh_admin?: boolean
+        }
+        Update: {
+          catatan?: string | null
+          created_at?: string
+          format?: string
+          id?: string
+          identitas_dicantumkan?: boolean
+          instansi?: string
+          judul?: string
+          laporan_key?: string
+          nama?: string
+          oleh_admin?: boolean
+        }
+        Relationships: []
+      }
       ledger_states: {
         Row: {
           created_at: string
@@ -60,6 +100,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      export_stats: {
+        Args: { p_key: string }
+        Returns: {
+          jumlah: number
+          terakhir: string
+        }[]
+      }
       is_ledger_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {

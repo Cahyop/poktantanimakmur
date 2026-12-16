@@ -299,8 +299,9 @@ export function konsolidasiToCsv(
     rows.push(["REKAP SALDO UMUM"]);
     r.rincianSaldoLaporanPeriode.forEach(({ periode: p, laporan, kategori, nominal }) =>
       rows.push([`Saldo ${laporan.nama} - ${kategori.nama} - ${namaPeriode(p)}`, nominal]));
-    rows.push(["Saldo Tahun Lalu", r.saldoTahunLalu],
-      ["Sumber Saldo Tahun Lalu", r.periodeSebelumnya ? `Otomatis dari ${namaPeriode(r.periodeSebelumnya)}` : "Manual"],
+    rows.push([r.sumberSaldoAwal === "master" ? "Saldo Awal" : "Saldo Tahun Lalu", r.saldoTahunLalu],
+      ["Sumber Saldo Tahun Lalu", r.sumberSaldoAwal === "master" ? "Saldo Awal Dashboard"
+        : r.sumberSaldoAwal === "otomatis" && r.periodeSebelumnya ? `Otomatis dari ${namaPeriode(r.periodeSebelumnya)}` : "Manual"],
       ["Saldo Laporan Terpilih", r.saldoLaporanPeriode], []);
     addTxRows(rows, "BIAYA OPERASIONAL KONSOLIDASI", data.konsolidasi.biayaOperasional, showDate);
     rows.push(["Saldo Akhir Umum", r.saldoAkhir]);
@@ -340,4 +341,10 @@ export function periodeToCsv(p: Periode, showDate = true): string {
     ["Total Perawatan", r.perawatan], ["Saldo Gabungan", r.saldoGabungan], ["Total Pengeluaran Gabungan", r.totalPengeluaranGabungan],
     ["Saldo Akhir Keseluruhan", r.saldoAkhirKeseluruhan]);
   return "sep=;\r\n" + rows.map((row) => row.map(cell).join(";")).join("\r\n");
+}
+
+export function denganIdentitasCsv(csv: string, identitas: { nama: string; instansi: string; catatan: string | null; waktu: string }): string {
+  const rows: (string | number)[][] = [[], ["Diunduh oleh", identitas.nama], ["Asal instansi", identitas.instansi], ["Waktu export", identitas.waktu]];
+  if (identitas.catatan) rows.push(["Catatan", identitas.catatan]);
+  return csv + "\r\n" + rows.map((row) => row.map(cell).join(";")).join("\r\n");
 }

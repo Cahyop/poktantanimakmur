@@ -1,10 +1,15 @@
 import { Fragment, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { FileSpreadsheet, Printer } from "lucide-react";
+import { FileSpreadsheet, History, Printer } from "lucide-react";
+import { ExportIdentitasDialog, RiwayatExportDialog } from "@/components/ExportIdentitas";
+import { ambilStatistikExport, catatExport } from "@/lib/export-log";
+import { teksStatistikExport, type ExportFormat, type IdentitasExport } from "@/lib/export-rules";
 import { PageTitle } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { hitungArusKas, hitungKategori, hitungKonsolidasi, hitungKonsolidasiArusKas, hitungPeriode, namaPeriode, rupiah, type Tx } from "@/lib/ledger";
-import { konsolidasiToCsv, reportCashGroups, reportToCsv, type CashGroup, type ConsolidationRecapType, type ReportFormat, type ReportType } from "@/lib/csv";
+import { denganIdentitasCsv, konsolidasiToCsv, reportCashGroups, reportToCsv, type CashGroup, type ConsolidationRecapType, type ReportFormat, type ReportType } from "@/lib/csv";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLedger } from "@/lib/store";
 
@@ -432,6 +437,12 @@ function ExportPage() {
   const [showDate, setShowDate] = useState(true);
   const [paperSize, setPaperSize] = useState<"a4" | "f4">("a4");
   const [reportSelection, setReportSelection] = useState<string[] | null>(null);
+  const queryClient = useQueryClient();
+  const [dialogFormat, setDialogFormat] = useState<ExportFormat | null>(null);
+  const [riwayatOpen, setRiwayatOpen] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [identitasDokumen, setIdentitasDokumen] = useState<(IdentitasExport & { waktu: string }) | null>(null);
   useEffect(() => {
     if (isMobile && !formatManuallySelected) setFormat("detail");
   }, [isMobile, formatManuallySelected]);
@@ -449,11 +460,12 @@ function ExportPage() {
     return dipilih.includes(id) ? dipilih.filter((item) => item !== id) : [...dipilih, id];
   });
 
-  const csv = () => {
+  const csv = (identitas: (IdentitasExport & { waktu: string }) | null) => {
     if (!canExport) return;
-    const csvContent = exportMode === "detail"
+    const csvDasar = exportMode === "detail"
       ? reportToCsv(data, reportType === "periode" ? periode : null, reportType, format, showDate, laporanIdDipilih)
       : konsolidasiToCsv(data, includeDetails, showDate, recapType, format);
+    const csvContent = identitas ? denganIdentitasCsv(csvDasar, identitas) : csvDasar;
     const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -487,12 +499,56 @@ function ExportPage() {
     ? rekap.per.length > 0
     : reportType === "periode" ? periode !== null : laporanDipilih.length > 0;
 
+  const laporanKey = isConsolidationExport
+    ? `${exportMode}:${data.konsolidasi.id}`
+    : `detail:${reportType}:${reportType === "periode" ? periode?.id ?? "kosong" : "lintas-periode"}`;
+  const statistik = useQuery({
+    queryKey: ["export-statistik", laporanKey],
+    queryFn: () => ambilStatistikExport(laporanKey),
+  });
+  const jalankanExport = async (identitas: IdentitasExport) => {
+    const formatExport = dialogFormat;
+    if (!formatExport || !canExport) return;
+    setExportBusy(true);
+    setExportError(null);
+    try {
+      await catatExport({
+        laporanKey,
+        judul: `${documentTitle} · ${documentSubtitle}`,
+        format: formatExport,
+        identitas,
+        olehAdmin: canEdit,
+      });
+    } catch (error) {
+      console.error("Gagal mencatat riwayat export.", error);
+      setExportError("Export belum dicatat sehingga dibatalkan. Periksa koneksi lalu coba lagi.");
+      setExportBusy(false);
+      return;
+    }
+    void queryClient.invalidateQueries({ queryKey: ["export-statistik"] });
+    void queryClient.invalidateQueries({ queryKey: ["export-riwayat"] });
+    const tercantum = identitas.cantumkan
+      ? { ...identitas, waktu: new Date().toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short" }) }
+      : null;
+    flushSync(() => {
+      setIdentitasDokumen(tercantum);
+      setDialogFormat(null);
+      setExportBusy(false);
+    });
+    if (formatExport === "csv") csv(tercantum);
+    else window.print();
+  };
+  const bukaDialog = (formatExport: ExportFormat) => {
+    setExportError(null);
+    setDialogFormat(formatExport);
+  };
+
   return (
     <>
       <div className="no-print">
         <PageTitle
           title={canEdit ? "Export Laporan" : "Pratinjau Laporan"}
-          sub={canEdit ? "Pilih export detail atau rekap konsolidasi." : "Lihat pratinjau laporan publik."}
+          sub={canEdit ? "Pilih export detail atau rekap konsolidasi." : "Lihat pratinjau dan unduh laporan publik."}
         />
         <div className="mb-5 grid gap-3 rounded-xl border bg-card p-4 shadow-xs md:grid-cols-2 lg:grid-cols-6">
           <label className="text-sm font-medium">Jenis export
@@ -527,7 +583,7 @@ function ExportPage() {
               <option value="kas">Format Kas</option>
             </select>
           </label>}
-          {canEdit && <label className="text-sm font-medium">Ukuran kertas
+          {<label className="text-sm font-medium">Ukuran kertas
             <select className="mt-1 block w-full rounded-md border bg-background px-3 py-2" value={paperSize} onChange={(e) => setPaperSize(e.target.value as "a4" | "f4")}>
               <option value="a4">A4 (21 × 29,7 cm)</option>
               <option value="f4">F4 / Folio (21 × 33 cm)</option>
@@ -576,14 +632,22 @@ function ExportPage() {
             )}
           </section>
         )}
-        {canEdit && <div className="mb-6 flex flex-wrap gap-2">
-          <Button disabled={!canExport} onClick={() => window.print()}><Printer className="h-4 w-4" /> Export PDF / Cetak</Button>
-          <Button variant="outline" disabled={!canExport} onClick={csv}><FileSpreadsheet className="h-4 w-4" /> Export Excel (CSV)</Button>
-        </div>}
+        <div className="mb-3 flex flex-wrap gap-2">
+          <Button disabled={!canExport} onClick={() => bukaDialog("pdf")}><Printer className="h-4 w-4" /> Export PDF / Cetak</Button>
+          <Button variant="outline" disabled={!canExport} onClick={() => bukaDialog("csv")}><FileSpreadsheet className="h-4 w-4" /> Export Excel (CSV)</Button>
+          {canEdit && <Button variant="outline" onClick={() => setRiwayatOpen(true)}><History className="h-4 w-4" /> Riwayat Export</Button>}
+        </div>
+        <p className="mb-6 text-sm font-medium" aria-live="polite">
+          {statistik.data ? teksStatistikExport(statistik.data.jumlah, statistik.data.terakhir)
+            : statistik.isError ? "Jumlah export belum bisa dimuat." : "Memuat jumlah export…"}
+        </p>
+        <ExportIdentitasDialog format={dialogFormat} isAdmin={canEdit} busy={exportBusy} error={exportError}
+          onClose={() => setDialogFormat(null)} onSubmit={(identitas) => void jalankanExport(identitas)} />
+        {canEdit && <RiwayatExportDialog open={riwayatOpen} onClose={() => setRiwayatOpen(false)} />}
         <p className="mb-2 text-sm text-muted-foreground">
           {isConsolidationExport
             ? `${documentSubtitle} mengikuti nama dan ${rekap.per.length} laporan terpilih di menu Konsolidasi.`
-            : canEdit ? "Pada dialog cetak, pilih “Simpan sebagai PDF”. Setiap baris format Kas diberi nomor urut otomatis." : "Pratinjau ini hanya untuk dilihat dan tidak menyediakan fitur ekspor."}
+            : "Pada dialog cetak, pilih “Simpan sebagai PDF”. Setiap baris format Kas diberi nomor urut otomatis."}
         </p>
       </div>
       <style>{`@page {
@@ -605,6 +669,12 @@ function ExportPage() {
             </p>
           )}
           <p className="mt-1 text-xs text-muted-foreground">Dicetak {new Date().toLocaleDateString("id-ID", { dateStyle: "long" })}</p>
+          {identitasDokumen && (
+            <p className="mt-1 text-xs">
+              Diunduh oleh: <strong>{identitasDokumen.nama}</strong> — {identitasDokumen.instansi} · {identitasDokumen.waktu}
+              {identitasDokumen.catatan ? ` · Catatan: ${identitasDokumen.catatan}` : ""}
+            </p>
+          )}
         </header>
         {exportMode === "detail" && reportType === "periode" && !periode && <p className="text-sm">Belum ada periode.</p>}
         {exportMode === "detail" && reportType !== "periode" && laporanDipilih.length === 0 && <p className="text-sm text-muted-foreground">Pilih laporan yang ingin disertakan.</p>}
@@ -760,7 +830,7 @@ function ExportPage() {
               ) : (
                 <>
                   <Rows rows={[
-                    ["Saldo Tahun Lalu", rekap.saldoTahunLalu],
+                    [rekap.sumberSaldoAwal === "master" ? "Saldo Awal" : "Saldo Tahun Lalu", rekap.saldoTahunLalu],
                     ...rekap.rincianSaldoLaporanPeriode.map(({ periode: p, laporan, kategori, nominal }) =>
                       [`${laporan.nama} — ${kategori.nama} — ${namaPeriode(p)}`, nominal] as [string, number]),
                     ["Saldo Laporan Terpilih", rekap.saldoLaporanPeriode, true],

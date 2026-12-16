@@ -15,16 +15,30 @@ export type Periode = {
   laporan: Laporan[];
   pengeluaranGabungan: Tx[];
 };
+export type SumberSaldoAwal = "otomatis" | "master" | "manual";
+export type SaldoAwal = { operasional: number; perawatan: number };
 export type KonsolidasiKartu = {
   id: string;
   nama: string;
   laporanTerpilih: string[];
   saldoTahunLaluManual: number;
+  sumberSaldoAwal?: SumberSaldoAwal;
   biayaOperasional: Tx[];
   perawatanCombi: Tx[];
 };
 export type KonsolidasiData = KonsolidasiKartu & { kartu: KonsolidasiKartu[] };
-export type LedgerData = { periode: Periode[]; selectedId: string | null; konsolidasi: KonsolidasiData };
+export type LedgerData = {
+  periode: Periode[];
+  selectedId: string | null;
+  konsolidasi: KonsolidasiData;
+  saldoAwal?: SaldoAwal;
+};
+
+const angka = (n: unknown) => typeof n === "number" && Number.isFinite(n) ? n : 0;
+export const bacaSaldoAwal = (data: Pick<LedgerData, "saldoAwal">): SaldoAwal => ({
+  operasional: angka(data.saldoAwal?.operasional),
+  perawatan: angka(data.saldoAwal?.perawatan),
+});
 
 export const BULAN = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -104,14 +118,18 @@ export function hitungKonsolidasi(data: LedgerData) {
     : null;
   const saldoTahunLaluOtomatis = periodeSebelumnya ? hitungPeriode(periodeSebelumnya).saldoAkhirKeseluruhan : null;
   const manual = Number.isFinite(data.konsolidasi.saldoTahunLaluManual) ? data.konsolidasi.saldoTahunLaluManual : 0;
-  const saldoTahunLalu = saldoTahunLaluOtomatis ?? manual;
+  const sumberSaldoAwal: SumberSaldoAwal = data.konsolidasi.sumberSaldoAwal ?? "otomatis";
+  const master = bacaSaldoAwal(data);
+  const saldoTahunLalu = sumberSaldoAwal === "master" ? master.operasional
+    : sumberSaldoAwal === "manual" ? manual
+    : saldoTahunLaluOtomatis ?? manual;
   const saldoLaporanPeriode = total("saldoAkhir");
   const totalBiayaOperasional = sum(data.konsolidasi.biayaOperasional);
   const totalPerawatanCombi = total("perawatan");
   const totalPengeluaranPerawatan = sum(data.konsolidasi.perawatanCombi);
   const kartuAktifIndex = data.konsolidasi.kartu.findIndex((kartu) => kartu.id === data.konsolidasi.id);
   const kartuSebelumnya = kartuAktifIndex > 0 ? data.konsolidasi.kartu.slice(0, kartuAktifIndex) : [];
-  const saldoAwalPerawatan = kartuSebelumnya.reduce((saldo, kartu) => {
+  const saldoAwalPerawatan = sumberSaldoAwal === "master" ? master.perawatan : kartuSebelumnya.reduce((saldo, kartu) => {
     const idsLaporan = new Set(kartu.laporanTerpilih);
     const dana = data.periode
       .flatMap((periode) => periode.laporan.filter((laporan) => idsLaporan.has(laporan.id)))
@@ -129,6 +147,7 @@ export function hitungKonsolidasi(data: LedgerData) {
     rincianSaldoLaporanPeriode,
     rincianPerawatan,
     periodeSebelumnya,
+    sumberSaldoAwal,
     saldoTahunLaluOtomatis,
     saldoTahunLalu,
     saldoLaporanPeriode,
@@ -151,6 +170,39 @@ export function hitungKonsolidasiKartu(data: LedgerData, kartuId: string) {
     ...data,
     konsolidasi: { ...kartu, kartu: data.konsolidasi.kartu },
   });
+}
+
+// Saldo berjalan: seluruh laporan semua periode, bukan hanya yang dipilih di satu kartu konsolidasi.
+export function hitungSaldoBerjalan(data: LedgerData) {
+  const saldoAwal = bacaSaldoAwal(data);
+  const per = [...data.periode].sort(bandingPeriode).map((periode) => {
+    const hasil = hitungPeriode(periode);
+    return { periode, saldoLaporan: hasil.saldoGabungan, danaPerawatan: hasil.perawatan };
+  });
+  // Satu transaksi yang tercatat di lebih dari satu kartu hanya dihitung sekali.
+  const unik = (ambil: (kartu: KonsolidasiKartu) => Tx[]) => {
+    const peta = new Map<string, Tx>();
+    data.konsolidasi.kartu.forEach((kartu) => ambil(kartu).forEach((tx) => peta.set(tx.id, tx)));
+    return [...peta.values()];
+  };
+  const biayaOperasional = unik((kartu) => kartu.biayaOperasional);
+  const pengeluaranPerawatan = unik((kartu) => kartu.perawatanCombi);
+  const totalSaldoLaporan = per.reduce((a, x) => a + x.saldoLaporan, 0);
+  const totalDanaPerawatan = per.reduce((a, x) => a + x.danaPerawatan, 0);
+  const totalBiayaOperasional = sum(biayaOperasional);
+  const totalPengeluaranPerawatan = sum(pengeluaranPerawatan);
+  return {
+    saldoAwal,
+    per,
+    biayaOperasional,
+    pengeluaranPerawatan,
+    totalSaldoLaporan,
+    totalDanaPerawatan,
+    totalBiayaOperasional,
+    totalPengeluaranPerawatan,
+    saldoOperasional: saldoAwal.operasional + totalSaldoLaporan - totalBiayaOperasional,
+    saldoPerawatan: saldoAwal.perawatan + totalDanaPerawatan - totalPengeluaranPerawatan,
+  };
 }
 
 export type ConsolidationCashType = "operasional" | "perawatan";
@@ -193,7 +245,9 @@ export function hitungKonsolidasiArusKas(data: LedgerData, type: ConsolidationCa
   });
   return {
     ...hitungArusKas(entriesBernomor, type === "operasional" ? konsolidasi.saldoTahunLalu : konsolidasi.saldoAwalPerawatan),
-    labelSaldoAwal: type === "operasional" ? "Saldo Tahun Lalu" : "Saldo Awal",
+    labelSaldoAwal: type === "operasional"
+      ? konsolidasi.sumberSaldoAwal === "master" ? "Saldo Awal" : "Saldo Tahun Lalu"
+      : "Saldo Awal",
   };
 }
 
@@ -248,6 +302,9 @@ export function migrasiData(data: LedgerData): LedgerData {
     perawatanCombi: Array.isArray(konsolidasiLama?.perawatanCombi)
       ? konsolidasiLama.perawatanCombi
       : fallback.perawatanCombi,
+    ...(konsolidasiLama?.sumberSaldoAwal === "master" || konsolidasiLama?.sumberSaldoAwal === "manual"
+      || konsolidasiLama?.sumberSaldoAwal === "otomatis"
+      ? { sumberSaldoAwal: konsolidasiLama.sumberSaldoAwal } : {}),
   };
   const daftarKartuLama = konsolidasiLama?.kartu;
   const kartuLama = Array.isArray(daftarKartuLama)
@@ -270,5 +327,6 @@ export function dataAwal(): LedgerData {
   });
   const periode = [mk(3, 2026), mk(7, 2026)];
   const kartu = kartuKonsolidasiAwal(periode);
-  return { periode, selectedId: periode[0]?.id ?? null, konsolidasi: { ...kartu, kartu: [kartu] } };
+  return { periode, selectedId: periode[0]?.id ?? null, konsolidasi: { ...kartu, kartu: [kartu] },
+    saldoAwal: { operasional: 0, perawatan: 0 } };
 }

@@ -408,6 +408,13 @@
 
 @media print {
   .no-print { display: none !important; }
+  /* Tanda Lovable tidak ikut tercetak pada dokumen export. */
+  #lovable-badge,
+  [id^="lovable-badge"],
+  [class*="lovable-badge"],
+  [data-lovable-badge],
+  a[href*="lovable.dev"],
+  a[href*="lovable.app/?utm"] { display: none !important; visibility: hidden !important; }
   .cash-desktop-only { display: table !important; }
   .cash-mobile-only { display: none !important; }
   .cash-table-mobile,

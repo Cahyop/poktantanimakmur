@@ -119,6 +119,7 @@ export function LedgerProvider({
         saldoTahunLaluManual: konsolidasi.saldoTahunLaluManual,
         biayaOperasional: konsolidasi.biayaOperasional,
         perawatanCombi: konsolidasi.perawatanCombi,
+        ...(konsolidasi.sumberSaldoAwal ? { sumberSaldoAwal: konsolidasi.sumberSaldoAwal } : {}),
       };
       const kartu = konsolidasi.kartu.some((item) => item.id === aktif.id)
         ? konsolidasi.kartu.map((item) => item.id === aktif.id ? aktif : item)

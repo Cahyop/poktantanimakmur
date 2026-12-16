@@ -317,7 +317,32 @@ function Konsolidasi() {
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="rounded-xl border bg-card p-4 shadow-xs">
                 <h3 className="mb-3 font-semibold">Saldo Tahun Lalu</h3>
-                {r.saldoTahunLaluOtomatis !== null && r.periodeSebelumnya ? (
+                {canEdit && (
+                  <label className="mb-3 block text-sm font-medium">
+                    Sumber saldo awal
+                    <select
+                      className="mt-1 block w-full rounded-md border bg-background px-3 py-2"
+                      value={r.sumberSaldoAwal}
+                      onChange={(e) => {
+                        const sumber = e.target.value as SumberSaldoAwal;
+                        updateKonsolidasi((k) => ({ ...k, sumberSaldoAwal: sumber }));
+                      }}
+                    >
+                      <option value="otomatis">Otomatis dari periode sebelumnya</option>
+                      <option value="master">Saldo Awal dari Dashboard</option>
+                      <option value="manual">Isi manual</option>
+                    </select>
+                  </label>
+                )}
+                {r.sumberSaldoAwal === "master" ? (
+                  <>
+                    <p className="text-2xl font-bold tabular-nums">{rupiah(r.saldoTahunLalu)}</p>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Memakai Saldo Awal Operasional dari Dashboard. Saldo Awal Perawatan kartu ini
+                      juga memakai Saldo Awal Perawatan dari Dashboard.
+                    </p>
+                  </>
+                ) : r.sumberSaldoAwal === "otomatis" && r.saldoTahunLaluOtomatis !== null && r.periodeSebelumnya ? (
                   <>
                     <p className="text-2xl font-bold tabular-nums">
                       {rupiah(r.saldoTahunLaluOtomatis)}
@@ -337,8 +362,9 @@ function Konsolidasi() {
                         }
                       />
                       <p className="mt-2 text-sm text-muted-foreground">
-                        Belum ada periode sebelum laporan terpilih paling awal, jadi saldo diisi
-                        manual.
+                        {r.sumberSaldoAwal === "manual"
+                          ? "Saldo diisi manual khusus untuk kartu ini."
+                          : "Belum ada periode sebelum laporan terpilih paling awal, jadi saldo diisi manual."}
                       </p>
                     </>
                   ) : (
