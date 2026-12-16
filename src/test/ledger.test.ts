@@ -56,6 +56,7 @@ describe("perhitungan", () => {
     expect(l.kategori[0]).toMatchObject({ pemasukan: lama.periode[0]!.laporan[0]!.pemasukan, operasional: lama.periode[0]!.laporan[0]!.operasional, persenHelper: 20, persenPerawatan: 30 });
     expect(l.kategori[1]?.pemasukan).toEqual([]);
     expect(hitungPeriode(p).saldoAkhirKeseluruhan).toBe(410000);
+    expect(data.konsolidasi.pemasukanLainnya).toEqual([]);
     expect(migrasiData(data)).toEqual(data);
   });
   it("kategori laporan baru kosong tanpa nominal contoh", () => {
@@ -74,6 +75,7 @@ describe("konsolidasi lintas periode", () => {
   describe("saldo berjalan", () => {
     it("mengakumulasi saldo awal dan seluruh periode serta menghitung transaksi kartu duplikat sekali", () => {
       const biayaBersama = tx(50_000);
+      const pemasukanBersama = tx(40_000);
       const perawatanBersama = tx(30_000);
       const data: LedgerData = {
         periode: [
@@ -100,6 +102,7 @@ describe("konsolidasi lintas periode", () => {
           laporanTerpilih: [],
           saldoTahunLaluManual: 0,
           biayaOperasional: [biayaBersama, tx(10_000)],
+          pemasukanLainnya: [pemasukanBersama, tx(10_000)],
           perawatanCombi: [perawatanBersama, tx(5_000)],
           kartu: [
             {
@@ -108,6 +111,7 @@ describe("konsolidasi lintas periode", () => {
               laporanTerpilih: [],
               saldoTahunLaluManual: 0,
               biayaOperasional: [biayaBersama],
+              pemasukanLainnya: [pemasukanBersama],
               perawatanCombi: [perawatanBersama],
             },
             {
@@ -116,6 +120,7 @@ describe("konsolidasi lintas periode", () => {
               laporanTerpilih: [],
               saldoTahunLaluManual: 0,
               biayaOperasional: [biayaBersama, tx(10_000)],
+              pemasukanLainnya: [pemasukanBersama, tx(10_000)],
               perawatanCombi: [perawatanBersama, tx(5_000)],
             },
           ],
@@ -126,8 +131,9 @@ describe("konsolidasi lintas periode", () => {
         totalSaldoLaporan: 960_000,
         totalDanaPerawatan: 240_000,
         totalBiayaOperasional: 60_000,
+        totalPemasukanLainnya: 50_000,
         totalPengeluaranPerawatan: 35_000,
-        saldoOperasional: 925_000,
+        saldoOperasional: 975_000,
         saldoPerawatan: 210_000,
       });
     });
@@ -150,6 +156,7 @@ describe("konsolidasi lintas periode", () => {
           saldoTahunLaluManual: 0,
           sumberSaldoAwal: "master",
           biayaOperasional: [tx(5_000)],
+          pemasukanLainnya: [tx(40_000)],
           perawatanCombi: [],
           kartu: [],
         },
@@ -158,12 +165,13 @@ describe("konsolidasi lintas periode", () => {
       expect(hitungKonsolidasi(data)).toMatchObject({
         saldoTahunLalu: 250_000,
         saldoAwalPerawatan: 50_000,
-        saldoAkhir: 805_000,
+        totalPemasukanLainnya: 40_000,
+        saldoAkhir: 845_000,
         saldoAkhirPerawatan: 190_000,
       });
       expect(hitungKonsolidasiArusKas(data, "operasional")).toMatchObject({
         saldoAwal: 250_000,
-        saldoAkhir: 805_000,
+        saldoAkhir: 845_000,
       });
       expect(hitungKonsolidasiArusKas(data, "perawatan")).toMatchObject({
         saldoAwal: 50_000,
@@ -208,13 +216,15 @@ describe("konsolidasi lintas periode", () => {
     expect(r.rincianSaldoLaporanPeriode.reduce((total, item) => total + item.nominal, 0)).toBe(r.saldoLaporanPeriode);
   });
 
-  it("saldo akhir umum menambah saldo lalu manual lalu mengurangi Biaya Operasional", () => {
+  it("saldo akhir umum menambah pemasukan lainnya dan mengurangi Biaya Operasional", () => {
     const d = data(["maret", "juli"]);
     d.konsolidasi.biayaOperasional = [tx(60000)];
+    d.konsolidasi.pemasukanLainnya = [tx(40000)];
     const r = hitungKonsolidasi(d);
     expect(r.saldoTahunLalu).toBe(100000);
     expect(r.saldoLaporanPeriode).toBe(1360000);
-    expect(r.saldoAkhir).toBe(1400000);
+    expect(r.totalPemasukanLainnya).toBe(40000);
+    expect(r.saldoAkhir).toBe(1440000);
   });
 
   it("saldo Khusus Perawatan berasal dari Perawatan kategori terpilih dikurangi pengeluarannya", () => {
@@ -270,12 +280,18 @@ describe("konsolidasi lintas periode", () => {
   it("arus kas konsolidasi memakai saldo awal dan berakhir sama dengan saldo rekap", () => {
     const d = data(["maret"]);
     d.konsolidasi.biayaOperasional = [tx(60000)];
+    d.konsolidasi.pemasukanLainnya = [tx(40000)];
     d.konsolidasi.perawatanCombi = [tx(40000)];
 
     const operasional = hitungKonsolidasiArusKas(d, "operasional");
     const perawatan = hitungKonsolidasiArusKas(d, "perawatan");
     expect(operasional.saldoAwal).toBe(100000);
     expect(operasional.saldoAkhir).toBe(hitungKonsolidasi(d).saldoAkhir);
+    expect(operasional.rows).toContainEqual(expect.objectContaining({
+      kelompok: "Pemasukan Lainnya Konsolidasi",
+      pemasukan: 40000,
+      pengeluaran: 0,
+    }));
     expect(perawatan.saldoAwal).toBe(0);
     expect(perawatan.saldoAkhir).toBe(hitungKonsolidasi(d).saldoAkhirPerawatan);
   });

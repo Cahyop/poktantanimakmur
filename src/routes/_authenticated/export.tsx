@@ -861,9 +861,11 @@ function ExportPage() {
                     ...rekap.rincianSaldoLaporanPeriode.map(({ periode: p, laporan, kategori, nominal }) =>
                       [`${laporan.nama} — ${kategori.nama} — ${namaPeriode(p)}`, nominal] as [string, number]),
                     ["Saldo Laporan Terpilih", rekap.saldoLaporanPeriode, true],
+                    ["Pemasukan Lainnya Konsolidasi", rekap.totalPemasukanLainnya],
                     ["Biaya Operasional Konsolidasi", rekap.totalBiayaOperasional],
                     ["Saldo Akhir Umum", rekap.saldoAkhir, true],
                   ]} />
+                  <TxPrint title="Rincian Pemasukan Lainnya Konsolidasi" txs={dataKonsolidasiEkspor.konsolidasi.pemasukanLainnya ?? []} showDate={showDate} />
                   <TxPrint title="Rincian Biaya Operasional Konsolidasi" txs={dataKonsolidasiEkspor.konsolidasi.biayaOperasional} showDate={showDate} />
                 </>
               )}

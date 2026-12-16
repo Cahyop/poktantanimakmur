@@ -158,6 +158,7 @@ describe("format kas", () => {
         nama: "Rekap MT1",
         laporanTerpilih: ["laporan"],
         biayaOperasional: [{ id: "biaya", tanggal: "2026-03-10", keterangan: "Administrasi", nominal: 5_000 }],
+        pemasukanLainnya: [{ id: "iuran", tanggal: "2026-03-09", keterangan: "Iuran tambahan", nominal: 25_000 }],
       },
     };
 
@@ -165,6 +166,9 @@ describe("format kas", () => {
     expect(csvOperasional).toContain("CombiLedger - Rekap MT1");
     expect(csvOperasional).toContain("Hasil Combi MT1;Maret 2026");
     expect(csvOperasional).toContain("Saldo Hasil Combi MT1 - Dalam Desa - Maret 2026;56000");
+    expect(csvOperasional).toContain("Pemasukan Lainnya Konsolidasi;25000");
+    expect(csvOperasional).toContain("Iuran tambahan");
+    expect(csvOperasional).toContain("Saldo Akhir Umum;76000");
     expect(csvOperasional).toContain("Saldo Akhir Umum");
     expect(csvOperasional).toContain("Administrasi");
     expect(csvOperasional).not.toContain("Dana Perawatan");
@@ -176,10 +180,12 @@ describe("format kas", () => {
     expect(csvKasOperasional).not.toContain("Saldo Tahun Lalu");
     expect(csvKasOperasional).toContain(";Hasil Combi MT1 — Maret 2026");
     expect(csvKasOperasional).toContain("1;Dalam Desa;56000;;");
+    expect(csvKasOperasional).toContain(";Pemasukan Lainnya Konsolidasi");
+    expect(csvKasOperasional).toContain("1;Iuran tambahan;25000;;");
     expect(csvKasOperasional).not.toContain("1;Dalam Desa;56000;;56000");
     expect(csvKasOperasional).toContain("1;Administrasi;;5000;");
-    expect(csvKasOperasional).toContain(";Jumlah;56000;5000;51000");
-    expect(csvKasOperasional).toContain(";Saldo Akhir;;;51000");
+    expect(csvKasOperasional).toContain(";Jumlah;81000;5000;76000");
+    expect(csvKasOperasional).toContain(";Saldo Akhir;;;76000");
 
     const dataDenganKategoriNol: LedgerData = {
       ...dataKonsolidasi,

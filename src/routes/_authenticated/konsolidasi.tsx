@@ -124,6 +124,7 @@ function Konsolidasi() {
       laporanTerpilih: [],
       saldoTahunLaluManual: 0,
       biayaOperasional: [],
+      pemasukanLainnya: [],
       perawatanCombi: [],
     };
     update((d) => ({ ...d, konsolidasi: { ...kartu, kartu: [...d.konsolidasi.kartu, kartu] } }));
@@ -398,18 +399,24 @@ function Konsolidasi() {
               </div>
             </div>
             <TxTable
+              title="Pemasukan Lainnya"
+              items={data.konsolidasi.pemasukanLainnya ?? []}
+              onChange={(t) => updateKonsolidasi((k) => ({ ...k, pemasukanLainnya: t }))}
+            />
+            <TxTable
               title="Biaya Operasional"
               items={data.konsolidasi.biayaOperasional}
               onChange={(t) => updateKonsolidasi((k) => ({ ...k, biayaOperasional: t }))}
             />
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <StatCard label="Saldo Tahun Lalu" value={r.saldoTahunLalu} />
               <StatCard label="Saldo Laporan Periode" value={r.saldoLaporanPeriode} />
+              <StatCard label="Pemasukan Lainnya" value={r.totalPemasukanLainnya} />
               <StatCard label="Biaya Operasional" value={r.totalBiayaOperasional} />
               <StatCard tone="main" label="Saldo Akhir Umum" value={r.saldoAkhir} />
             </div>
             <p className="text-sm text-muted-foreground">
-              Saldo Akhir Umum = Saldo Tahun Lalu + Saldo Laporan Periode − Biaya Operasional.
+              Saldo Akhir Umum = Saldo Tahun Lalu + Saldo Laporan Periode + Pemasukan Lainnya − Biaya Operasional.
             </p>
           </section>
 

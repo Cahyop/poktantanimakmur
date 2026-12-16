@@ -24,6 +24,7 @@ export type KonsolidasiKartu = {
   saldoTahunLaluManual: number;
   sumberSaldoAwal?: SumberSaldoAwal;
   biayaOperasional: Tx[];
+  pemasukanLainnya?: Tx[];
   perawatanCombi: Tx[];
 };
 export type KonsolidasiData = KonsolidasiKartu & { kartu: KonsolidasiKartu[] };
@@ -124,6 +125,7 @@ export function hitungKonsolidasi(data: LedgerData) {
     : sumberSaldoAwal === "manual" ? manual
     : saldoTahunLaluOtomatis ?? manual;
   const saldoLaporanPeriode = total("saldoAkhir");
+  const totalPemasukanLainnya = sum(data.konsolidasi.pemasukanLainnya ?? []);
   const totalBiayaOperasional = sum(data.konsolidasi.biayaOperasional);
   const totalPerawatanCombi = total("perawatan");
   const totalPengeluaranPerawatan = sum(data.konsolidasi.perawatanCombi);
@@ -151,6 +153,7 @@ export function hitungKonsolidasi(data: LedgerData) {
     saldoTahunLaluOtomatis,
     saldoTahunLalu,
     saldoLaporanPeriode,
+    totalPemasukanLainnya,
     gross: total("gross"),
     operasional: total("operasional"),
     helper: total("helper"),
@@ -158,7 +161,7 @@ export function hitungKonsolidasi(data: LedgerData) {
     totalPerawatanCombi,
     totalPengeluaranPerawatan,
     saldoAwalPerawatan,
-    saldoAkhir: saldoTahunLalu + saldoLaporanPeriode - totalBiayaOperasional,
+    saldoAkhir: saldoTahunLalu + saldoLaporanPeriode + totalPemasukanLainnya - totalBiayaOperasional,
     saldoAkhirPerawatan: saldoAwalPerawatan + totalPerawatanCombi - totalPengeluaranPerawatan,
   };
 }
@@ -184,28 +187,35 @@ export function hitungSaldoBerjalan(data: LedgerData) {
     const hasil = hitungPeriode(periode);
     return { periode, saldoLaporan: hasil.saldoGabungan, danaPerawatan: hasil.perawatan };
   });
+  const kartu = data.konsolidasi.kartu.some((item) => item.id === data.konsolidasi.id)
+    ? data.konsolidasi.kartu
+    : [...data.konsolidasi.kartu, data.konsolidasi];
   // Satu transaksi yang tercatat di lebih dari satu kartu hanya dihitung sekali.
   const unik = (ambil: (kartu: KonsolidasiKartu) => Tx[]) => {
     const peta = new Map<string, Tx>();
-    data.konsolidasi.kartu.forEach((kartu) => ambil(kartu).forEach((tx) => peta.set(tx.id, tx)));
+    kartu.forEach((item) => ambil(item).forEach((tx) => peta.set(tx.id, tx)));
     return [...peta.values()];
   };
   const biayaOperasional = unik((kartu) => kartu.biayaOperasional);
+  const pemasukanLainnya = unik((kartu) => kartu.pemasukanLainnya ?? []);
   const pengeluaranPerawatan = unik((kartu) => kartu.perawatanCombi);
   const totalSaldoLaporan = per.reduce((a, x) => a + x.saldoLaporan, 0);
   const totalDanaPerawatan = per.reduce((a, x) => a + x.danaPerawatan, 0);
   const totalBiayaOperasional = sum(biayaOperasional);
+  const totalPemasukanLainnya = sum(pemasukanLainnya);
   const totalPengeluaranPerawatan = sum(pengeluaranPerawatan);
   return {
     saldoAwal,
     per,
     biayaOperasional,
+    pemasukanLainnya,
     pengeluaranPerawatan,
     totalSaldoLaporan,
     totalDanaPerawatan,
     totalBiayaOperasional,
+    totalPemasukanLainnya,
     totalPengeluaranPerawatan,
-    saldoOperasional: saldoAwal.operasional + totalSaldoLaporan - totalBiayaOperasional,
+    saldoOperasional: saldoAwal.operasional + totalSaldoLaporan + totalPemasukanLainnya - totalBiayaOperasional,
     saldoPerawatan: saldoAwal.perawatan + totalDanaPerawatan - totalPengeluaranPerawatan,
   };
 }
@@ -226,6 +236,16 @@ export function hitungKonsolidasiArusKas(data: LedgerData, type: ConsolidationCa
       pemasukan: Math.max(nominal, 0),
       pengeluaran: Math.max(-nominal, 0),
     })),
+    ...(type === "operasional" ? data.konsolidasi.pemasukanLainnya ?? [] : [])
+      .filter((tx) => tx.nominal !== 0)
+      .map((tx) => ({
+        id: tx.id,
+        tanggal: tx.tanggal,
+        kelompok: "Pemasukan Lainnya Konsolidasi",
+        keterangan: tx.keterangan,
+        pemasukan: tx.nominal,
+        pengeluaran: 0,
+      })),
     ...(type === "operasional" ? data.konsolidasi.biayaOperasional : data.konsolidasi.perawatanCombi)
       .filter((tx) => tx.nominal !== 0)
       .map((tx) => ({
@@ -271,6 +291,7 @@ const kartuKonsolidasiAwal = (periode: Periode[]): KonsolidasiKartu => ({
   laporanTerpilih: periode.flatMap((p) => p.laporan.map((l) => l.id)),
   saldoTahunLaluManual: 0,
   biayaOperasional: periode.flatMap((p) => p.pengeluaranGabungan),
+  pemasukanLainnya: [],
   perawatanCombi: [],
 });
 
@@ -304,6 +325,9 @@ export function migrasiData(data: LedgerData): LedgerData {
     biayaOperasional: Array.isArray(konsolidasiLama?.biayaOperasional)
       ? konsolidasiLama.biayaOperasional
       : fallback.biayaOperasional,
+    pemasukanLainnya: Array.isArray(konsolidasiLama?.pemasukanLainnya)
+      ? konsolidasiLama.pemasukanLainnya
+      : [],
     perawatanCombi: Array.isArray(konsolidasiLama?.perawatanCombi)
       ? konsolidasiLama.perawatanCombi
       : fallback.perawatanCombi,
@@ -317,7 +341,10 @@ export function migrasiData(data: LedgerData): LedgerData {
       typeof kartu.id === "string" && typeof kartu.nama === "string"
       && Array.isArray(kartu.laporanTerpilih) && Array.isArray(kartu.biayaOperasional)
       && Array.isArray(kartu.perawatanCombi),
-    )
+    ).map((kartu) => ({
+      ...kartu,
+      pemasukanLainnya: Array.isArray(kartu.pemasukanLainnya) ? kartu.pemasukanLainnya : [],
+    }))
     : [];
   const kartu = kartuLama.some((kartu) => kartu.id === id)
     ? kartuLama.map((kartu) => kartu.id === id ? kartuAktif : kartu)

@@ -11,6 +11,7 @@ const kartuAwal: KonsolidasiKartu = {
   laporanTerpilih: [],
   saldoTahunLaluManual: 0,
   biayaOperasional: [],
+  pemasukanLainnya: [],
   perawatanCombi: [],
 };
 const dataKosong = (): LedgerData => ({
@@ -124,6 +125,7 @@ export function LedgerProvider({
         laporanTerpilih: konsolidasi.laporanTerpilih,
         saldoTahunLaluManual: konsolidasi.saldoTahunLaluManual,
         biayaOperasional: konsolidasi.biayaOperasional,
+        pemasukanLainnya: konsolidasi.pemasukanLainnya ?? [],
         perawatanCombi: konsolidasi.perawatanCombi,
         ...(konsolidasi.sumberSaldoAwal ? { sumberSaldoAwal: konsolidasi.sumberSaldoAwal } : {}),
       };

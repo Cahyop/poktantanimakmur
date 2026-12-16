@@ -168,6 +168,7 @@ function Dashboard() {
           <dl className="divide-y">
             <BalanceRow label="Saldo Awal Operasional" value={hasil.saldoAwal.operasional} />
             <BalanceRow label="Saldo Laporan Seluruh Periode" value={hasil.totalSaldoLaporan} />
+            <BalanceRow label="Pemasukan Lainnya Konsolidasi" value={hasil.totalPemasukanLainnya} />
             <BalanceRow label="Biaya Operasional Konsolidasi" value={hasil.totalBiayaOperasional} />
             <BalanceRow label="Saldo Operasional Saat Ini" value={hasil.saldoOperasional} bold />
           </dl>

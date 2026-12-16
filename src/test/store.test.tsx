@@ -13,7 +13,7 @@ vi.mock("@/lib/auth", () => ({ useAuth: () => authState }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
 function StoreProbe() {
-  const { data, updateSaldoAwal } = useLedger();
+  const { data, updateKonsolidasi, updateSaldoAwal } = useLedger();
   return (
     <>
       <output data-testid="opening-balances">
@@ -21,6 +21,12 @@ function StoreProbe() {
       </output>
       <button onClick={() => updateSaldoAwal({ operasional: 123_000, perawatan: 45_000 })}>
         Update balances
+      </button>
+      <button onClick={() => updateKonsolidasi((k) => ({
+        ...k,
+        pemasukanLainnya: [{ id: "income", tanggal: "2026-03-10", keterangan: "Iuran", nominal: 20_000 }],
+      }))}>
+        Add other income
       </button>
     </>
   );
@@ -48,6 +54,16 @@ describe("LedgerProvider opening balances", () => {
     await waitFor(() => {
       expect(screen.getByTestId("opening-balances")).toHaveTextContent("123000:45000");
       expect(saved.at(-1)?.saldoAwal).toEqual({ operasional: 123_000, perawatan: 45_000 });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add other income" }));
+    await waitFor(() => {
+      expect(saved.at(-1)?.konsolidasi.pemasukanLainnya).toEqual([
+        { id: "income", tanggal: "2026-03-10", keterangan: "Iuran", nominal: 20_000 },
+      ]);
+      expect(saved.at(-1)?.konsolidasi.kartu[0]?.pemasukanLainnya).toEqual(
+        saved.at(-1)?.konsolidasi.pemasukanLainnya,
+      );
     });
   });
 });
