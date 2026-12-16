@@ -11,6 +11,7 @@ import {
   rupiah,
   uid,
   type KonsolidasiKartu,
+  type SumberSaldoAwal,
 } from "@/lib/ledger";
 import { useLedger } from "@/lib/store";
 
