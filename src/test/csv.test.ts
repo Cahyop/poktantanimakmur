@@ -230,4 +230,45 @@ describe("format kas", () => {
     expect(csvPerawatanDenganSaldoAwal).toContain("Saldo Awal Perawatan;14000");
     expect(csvPerawatanDenganSaldoAwal).toContain("Saldo Akhir Khusus Perawatan;28000");
   });
+
+  it("mengekspor saldo awal Dashboard pada rekap operasional dan perawatan", () => {
+    const dataDenganSaldoAwal: LedgerData = {
+      ...data,
+      periode: data.periode.map((periode) => ({
+        ...periode,
+        laporan: periode.laporan.map((laporan) => ({
+          ...laporan,
+          kategori: laporan.kategori.map((kategori) => ({
+            ...kategori,
+            pemasukan: kategori.pemasukan.map((tx) => ({ ...tx, nominal: 1_000_000 })),
+            operasional: kategori.operasional.map((tx) => ({ ...tx, nominal: 200_000 })),
+          })),
+        })),
+      })),
+      saldoAwal: { operasional: 250_000, perawatan: 50_000 },
+      konsolidasi: {
+        ...data.konsolidasi,
+        laporanTerpilih: ["laporan"],
+        sumberSaldoAwal: "master",
+        biayaOperasional: [{ id: "biaya", tanggal: "2026-03-10", keterangan: "Administrasi", nominal: 5_000 }],
+      },
+    };
+
+    const operasionalDetail = konsolidasiToCsv(dataDenganSaldoAwal, false, false, "operasional");
+    expect(operasionalDetail).toContain("Saldo Awal;250000");
+    expect(operasionalDetail).toContain("Sumber Saldo Tahun Lalu;Saldo Awal Dashboard");
+    expect(operasionalDetail).toContain("Saldo Akhir Umum;805000");
+
+    const operasionalKas = konsolidasiToCsv(dataDenganSaldoAwal, false, false, "operasional", "kas");
+    expect(operasionalKas).toContain(";Saldo Awal;;;250000");
+    expect(operasionalKas).toContain(";Saldo Akhir;;;805000");
+
+    const perawatanDetail = konsolidasiToCsv(dataDenganSaldoAwal, false, false, "perawatan");
+    expect(perawatanDetail).toContain("Saldo Awal Perawatan;50000");
+    expect(perawatanDetail).toContain("Saldo Akhir Khusus Perawatan;190000");
+
+    const perawatanKas = konsolidasiToCsv(dataDenganSaldoAwal, false, false, "perawatan", "kas");
+    expect(perawatanKas).toContain(";Saldo Awal;;;50000");
+    expect(perawatanKas).toContain(";Saldo Akhir;;;190000");
+  });
 });

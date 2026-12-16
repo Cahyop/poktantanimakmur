@@ -58,6 +58,18 @@ describe("CloudLedgerRepository", () => {
     expect(database.upsert).not.toHaveBeenCalled();
   });
 
+  it("saves dashboard opening balances in the user-scoped cloud record", async () => {
+    const changed = dataAwal();
+    changed.saldoAwal = { operasional: 250_000, perawatan: 50_000 };
+
+    await repository.save(changed);
+
+    expect(database.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: userId, data: changed }),
+      { onConflict: "user_id" },
+    );
+  });
+
   it("keeps a user-scoped cache before saving changes online", async () => {
     const changed = dataAwal();
     database.upsert.mockResolvedValue({ error: new Error("offline") });

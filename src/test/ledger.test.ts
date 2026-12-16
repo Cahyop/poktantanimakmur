@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hitungKategori, hitungKonsolidasi, hitungKonsolidasiArusKas, hitungKonsolidasiKartu, hitungLaporan, hitungPeriode, kategoriAwal, migrasiData, type Kategori, type Laporan, type LedgerData, type Periode } from "@/lib/ledger";
+import { hitungKategori, hitungKonsolidasi, hitungKonsolidasiArusKas, hitungKonsolidasiKartu, hitungLaporan, hitungPeriode, hitungSaldoBerjalan, kategoriAwal, migrasiData, type Kategori, type Laporan, type LedgerData, type Periode } from "@/lib/ledger";
 
 const tx = (n: number) => ({ id: String(n), tanggal: "2026-03-01", keterangan: "x", nominal: n });
 const kat = (p: number[], o: number[], h: number, r: number): Kategori => ({
@@ -69,6 +69,107 @@ describe("konsolidasi lintas periode", () => {
   const periode = (id: string, bulan: number, laporanId: string, pengeluaranGabungan: number[] = []): Periode => ({
     id, bulan, tahun: 2026, pengeluaranGabungan: pengeluaranGabungan.map(tx),
     laporan: [{ ...lap([1000000], bulan === 3 ? [200000] : [0], bulan === 3 ? 10 : 0, 20), id: laporanId }],
+  });
+
+  describe("saldo berjalan", () => {
+    it("mengakumulasi saldo awal dan seluruh periode serta menghitung transaksi kartu duplikat sekali", () => {
+      const biayaBersama = tx(50_000);
+      const perawatanBersama = tx(30_000);
+      const data: LedgerData = {
+        periode: [
+          {
+            id: "p-maret",
+            bulan: 3,
+            tahun: 2026,
+            laporan: [lap([1_000_000], [200_000], 10, 20)],
+            pengeluaranGabungan: [],
+          },
+          {
+            id: "p-juli",
+            bulan: 7,
+            tahun: 2026,
+            laporan: [lap([500_000], [], 0, 20)],
+            pengeluaranGabungan: [],
+          },
+        ],
+        selectedId: "p-maret",
+        saldoAwal: { operasional: 25_000, perawatan: 5_000 },
+        konsolidasi: {
+          id: "aktif",
+          nama: "Konsolidasi B",
+          laporanTerpilih: [],
+          saldoTahunLaluManual: 0,
+          biayaOperasional: [biayaBersama, tx(10_000)],
+          perawatanCombi: [perawatanBersama, tx(5_000)],
+          kartu: [
+            {
+              id: "sebelumnya",
+              nama: "Konsolidasi A",
+              laporanTerpilih: [],
+              saldoTahunLaluManual: 0,
+              biayaOperasional: [biayaBersama],
+              perawatanCombi: [perawatanBersama],
+            },
+            {
+              id: "aktif",
+              nama: "Konsolidasi B",
+              laporanTerpilih: [],
+              saldoTahunLaluManual: 0,
+              biayaOperasional: [biayaBersama, tx(10_000)],
+              perawatanCombi: [perawatanBersama, tx(5_000)],
+            },
+          ],
+        },
+      };
+
+      expect(hitungSaldoBerjalan(data)).toMatchObject({
+        totalSaldoLaporan: 960_000,
+        totalDanaPerawatan: 240_000,
+        totalBiayaOperasional: 60_000,
+        totalPengeluaranPerawatan: 35_000,
+        saldoOperasional: 925_000,
+        saldoPerawatan: 210_000,
+      });
+    });
+
+    it("memakai saldo awal Dashboard saat sumber saldo kartu konsolidasi adalah master", () => {
+      const data: LedgerData = {
+        periode: [{
+          id: "periode",
+          bulan: 3,
+          tahun: 2026,
+          laporan: [lap([1_000_000], [200_000], 10, 20)],
+          pengeluaranGabungan: [],
+        }],
+        selectedId: "periode",
+        saldoAwal: { operasional: 250_000, perawatan: 50_000 },
+        konsolidasi: {
+          id: "aktif",
+          nama: "Konsolidasi A",
+          laporanTerpilih: ["l"],
+          saldoTahunLaluManual: 0,
+          sumberSaldoAwal: "master",
+          biayaOperasional: [tx(5_000)],
+          perawatanCombi: [],
+          kartu: [],
+        },
+      };
+
+      expect(hitungKonsolidasi(data)).toMatchObject({
+        saldoTahunLalu: 250_000,
+        saldoAwalPerawatan: 50_000,
+        saldoAkhir: 805_000,
+        saldoAkhirPerawatan: 190_000,
+      });
+      expect(hitungKonsolidasiArusKas(data, "operasional")).toMatchObject({
+        saldoAwal: 250_000,
+        saldoAkhir: 805_000,
+      });
+      expect(hitungKonsolidasiArusKas(data, "perawatan")).toMatchObject({
+        saldoAwal: 50_000,
+        saldoAkhir: 190_000,
+      });
+    });
   });
   const data = (laporanTerpilih: string[]): LedgerData => {
     const kartu = {

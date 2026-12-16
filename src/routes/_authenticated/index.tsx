@@ -1,51 +1,114 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState, type FormEvent } from "react";
 import { PageTitle, StatCard } from "@/components/common";
-import { hitungKonsolidasiKartu, namaPeriode, rupiah } from "@/lib/ledger";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { bacaSaldoAwal, hitungSaldoBerjalan, namaPeriode, rupiah, type SaldoAwal } from "@/lib/ledger";
 import { useLedger } from "@/lib/store";
 
 export const Route = createFileRoute("/_authenticated/")({
   head: () => ({ meta: [{ title: "Dashboard — CombiLedger" },
-    { name: "description", content: "Saldo terkini operasional dan Perawatan dari kartu konsolidasi terbaru." },
+    { name: "description", content: "Saldo terkini operasional dan Perawatan dari seluruh laporan dan transaksi." },
     { property: "og:title", content: "Dashboard — CombiLedger" },
-    { property: "og:description", content: "Saldo terkini operasional dan Perawatan dari kartu konsolidasi terbaru." },
+    { property: "og:description", content: "Saldo terkini operasional dan Perawatan dari seluruh laporan dan transaksi." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: Dashboard,
 });
 
+function SaldoAwalForm({
+  value,
+  onSave,
+}: {
+  value: SaldoAwal;
+  onSave: (saldo: SaldoAwal) => void;
+}) {
+  const [operasional, setOperasional] = useState(String(value.operasional));
+  const [perawatan, setPerawatan] = useState(String(value.perawatan));
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setOperasional(String(value.operasional));
+    setPerawatan(String(value.perawatan));
+  }, [value.operasional, value.perawatan]);
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const saldoOperasional = Number(operasional);
+    const saldoPerawatan = Number(perawatan);
+    if (
+      operasional.trim() === "" || perawatan.trim() === ""
+      || !Number.isFinite(saldoOperasional) || !Number.isFinite(saldoPerawatan)
+    ) {
+      setError("Isi kedua saldo dengan angka yang valid.");
+      return;
+    }
+    setError("");
+    onSave({ operasional: saldoOperasional, perawatan: saldoPerawatan });
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block text-sm font-medium">
+          Saldo Awal Operasional (Rp)
+          <Input
+            type="number"
+            step="any"
+            inputMode="decimal"
+            value={operasional}
+            onChange={(event) => setOperasional(event.target.value)}
+            className="mt-1"
+            required
+          />
+        </label>
+        <label className="block text-sm font-medium">
+          Saldo Awal Perawatan (Rp)
+          <Input
+            type="number"
+            step="any"
+            inputMode="decimal"
+            value={perawatan}
+            onChange={(event) => setPerawatan(event.target.value)}
+            className="mt-1"
+            required
+          />
+        </label>
+      </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <Button type="submit">Simpan Saldo Awal</Button>
+    </form>
+  );
+}
+
 function Dashboard() {
-  const { data, canEdit } = useLedger();
+  const { data, canEdit, updateSaldoAwal } = useLedger();
+  const saldoAwal = bacaSaldoAwal(data);
+  const hasil = hitungSaldoBerjalan(data);
   const kartuTerbaru = data.konsolidasi.kartu.at(-1);
-
-  if (!kartuTerbaru) {
-    return (
-      <>
-        <PageTitle title="Dashboard" sub="Ringkasan saldo terkini." />
-        <p className="rounded-xl border bg-card p-6 text-center text-muted-foreground">
-          {canEdit ? "Belum ada kartu Konsolidasi. Buat kartu untuk melihat saldo terkini." : "Belum ada data konsolidasi yang dipublikasikan."}
-        </p>
-      </>
-    );
-  }
-
-  const hasil = hitungKonsolidasiKartu(data, kartuTerbaru.id);
-  const periodeDipilih = [...new Set(hasil.per.map(({ periode }) => namaPeriode(periode)))];
+  const laporanKartuTerbaru = new Set(kartuTerbaru?.laporanTerpilih ?? []);
+  const laporanTerpilihTerbaru = data.periode.flatMap((periode) =>
+    periode.laporan.filter((laporan) => laporanKartuTerbaru.has(laporan.id)).map((laporan) => ({ periode, laporan })),
+  );
+  const periodeUnik = [...new Set(laporanTerpilihTerbaru.map(({ periode }) => namaPeriode(periode)))];
   const pengeluaranTerbaru = [
-    ...hasil.per.flatMap(({ periode, laporan }) => laporan.kategori.flatMap((kategori) =>
-      kategori.operasional.map((tx) => ({
-        ...tx,
-        jenis: "Operasional Kategori",
-        sumber: `${laporan.nama} · ${namaPeriode(periode)}`,
-      })),
-    )),
-    ...kartuTerbaru.biayaOperasional.map((tx) => ({
+    ...hasil.per.flatMap(({ periode }) =>
+      periode.laporan.flatMap((laporan) => laporan.kategori.flatMap((kategori) =>
+        kategori.operasional.map((tx) => ({
+          ...tx,
+          jenis: "Operasional Kategori",
+          sumber: `${laporan.nama} · ${namaPeriode(periode)}`,
+        })),
+      )),
+    ),
+    ...hasil.biayaOperasional.map((tx) => ({
       ...tx,
       jenis: "Operasional Konsolidasi",
-      sumber: kartuTerbaru.nama,
+      sumber: "Seluruh kartu konsolidasi",
     })),
-    ...kartuTerbaru.perawatanCombi.map((tx) => ({
+    ...hasil.pengeluaranPerawatan.map((tx) => ({
       ...tx,
       jenis: "Pengeluaran Perawatan",
-      sumber: kartuTerbaru.nama,
+      sumber: "Seluruh kartu konsolidasi",
     })),
   ].sort((a, b) => b.tanggal.localeCompare(a.tanggal)).slice(0, 5);
 
@@ -53,56 +116,75 @@ function Dashboard() {
     <>
       <PageTitle
         title="Dashboard"
-        sub="Saldo terkini berdasarkan kartu Konsolidasi terbaru."
+        sub="Saldo berjalan dari saldo awal, seluruh laporan, dan transaksi konsolidasi."
       />
+
+      {canEdit && (
+        <section className="mb-6 rounded-xl border bg-card p-4 shadow-xs" aria-labelledby="saldo-awal-dashboard">
+          <div className="mb-4">
+            <h2 id="saldo-awal-dashboard" className="font-semibold">Saldo Awal</h2>
+            <p className="text-sm text-muted-foreground">
+              Saldo ini tersimpan di akun dan dapat dipilih sebagai sumber saldo awal di Konsolidasi.
+            </p>
+          </div>
+          <SaldoAwalForm value={saldoAwal} onSave={updateSaldoAwal} />
+        </section>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-2">
-        <StatCard tone="main" label="Saldo Operasional Saat Ini" value={hasil.saldoAkhir} />
-        <StatCard tone="main" label="Saldo Perawatan Saat Ini" value={hasil.saldoAkhirPerawatan} />
+        <StatCard tone="main" label="Saldo Operasional Saat Ini" value={hasil.saldoOperasional} />
+        <StatCard tone="main" label="Saldo Perawatan Saat Ini" value={hasil.saldoPerawatan} />
       </div>
 
-      <section className="mt-6 grid gap-4 lg:grid-cols-2" aria-label="Rincian saldo terkini">
+      <section className="mt-6 grid gap-4 lg:grid-cols-2" aria-label="Rincian saldo berjalan">
         <div className="rounded-xl border bg-card shadow-xs">
           <h2 className="border-b p-4 font-semibold">Rincian Saldo Operasional</h2>
           <dl className="divide-y">
-            <BalanceRow label="Saldo Tahun Lalu" value={hasil.saldoTahunLalu} />
-            <BalanceRow label="Saldo Laporan Terpilih" value={hasil.saldoLaporanPeriode} />
+            <BalanceRow label="Saldo Awal Operasional" value={hasil.saldoAwal.operasional} />
+            <BalanceRow label="Saldo Laporan Seluruh Periode" value={hasil.totalSaldoLaporan} />
             <BalanceRow label="Biaya Operasional Konsolidasi" value={hasil.totalBiayaOperasional} />
-            <BalanceRow label="Saldo Operasional Saat Ini" value={hasil.saldoAkhir} bold />
+            <BalanceRow label="Saldo Operasional Saat Ini" value={hasil.saldoOperasional} bold />
           </dl>
         </div>
         <div className="rounded-xl border bg-card shadow-xs">
           <h2 className="border-b p-4 font-semibold">Rincian Saldo Perawatan</h2>
           <dl className="divide-y">
-            <BalanceRow label="Saldo Awal Perawatan" value={hasil.saldoAwalPerawatan} />
-            <BalanceRow label="Dana Perawatan dari Laporan" value={hasil.totalPerawatanCombi} />
+            <BalanceRow label="Saldo Awal Perawatan" value={hasil.saldoAwal.perawatan} />
+            <BalanceRow label="Dana Perawatan dari Seluruh Laporan" value={hasil.totalDanaPerawatan} />
             <BalanceRow label="Pengeluaran Perawatan" value={hasil.totalPengeluaranPerawatan} />
-            <BalanceRow label="Saldo Perawatan Saat Ini" value={hasil.saldoAkhirPerawatan} bold />
+            <BalanceRow label="Saldo Perawatan Saat Ini" value={hasil.saldoPerawatan} bold />
           </dl>
         </div>
       </section>
 
-      <section className="mt-6 rounded-xl border bg-card p-4 shadow-xs" aria-labelledby="kartu-dashboard">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 id="kartu-dashboard" className="font-semibold">Sumber Saldo · {kartuTerbaru.nama}</h2>
-            <p className="text-sm text-muted-foreground">
-              {hasil.per.length} laporan
-              {periodeDipilih.length ? ` · ${periodeDipilih.join(", ")}` : " · Belum memilih laporan"}
-            </p>
+      {kartuTerbaru ? (
+        <section className="mt-6 rounded-xl border bg-card p-4 shadow-xs" aria-labelledby="kartu-dashboard">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="kartu-dashboard" className="font-semibold">Kartu Konsolidasi Terbaru · {kartuTerbaru.nama}</h2>
+              <p className="text-sm text-muted-foreground">
+                {laporanTerpilihTerbaru.length} laporan
+                {periodeUnik.length ? ` · ${periodeUnik.join(", ")}` : " · Belum memilih laporan"}
+              </p>
+            </div>
+            <Link to="/konsolidasi" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+              Buka Konsolidasi
+            </Link>
           </div>
-          <Link to="/konsolidasi" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
-            Buka Konsolidasi
-          </Link>
-        </div>
-      </section>
+        </section>
+      ) : (
+        <p className="mt-6 rounded-xl border bg-card p-4 text-sm text-muted-foreground">
+          Belum ada kartu Konsolidasi. Saldo berjalan tetap mencakup saldo awal dan laporan yang tersedia.
+        </p>
+      )}
 
       <section className="mt-6 rounded-xl border bg-card shadow-xs" aria-labelledby="pengeluaran-terbaru">
         <div className="border-b p-4">
           <h2 id="pengeluaran-terbaru" className="font-semibold">Pengeluaran Terbaru</h2>
-          <p className="text-sm text-muted-foreground">Maksimal 5 transaksi dari kartu Konsolidasi terbaru.</p>
+          <p className="text-sm text-muted-foreground">Maksimal 5 transaksi dari seluruh laporan dan kartu Konsolidasi.</p>
         </div>
         {pengeluaranTerbaru.length === 0 ? (
-          <p className="p-4 text-sm text-muted-foreground">Belum ada pengeluaran pada kartu ini.</p>
+          <p className="p-4 text-sm text-muted-foreground">Belum ada pengeluaran.</p>
         ) : (
           <ul className="divide-y">
             {pengeluaranTerbaru.map((tx) => (

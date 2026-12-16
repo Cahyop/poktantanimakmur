@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { dataAwal, type KonsolidasiData, type KonsolidasiKartu, type LedgerData, type Periode } from "./ledger";
+import { bacaSaldoAwal, dataAwal, type KonsolidasiData, type KonsolidasiKartu, type LedgerData, type Periode, type SaldoAwal } from "./ledger";
 import type { LedgerRepository } from "./ledger-repository";
 import { CloudLedgerRepository } from "./cloud-ledger-repository";
 import { PublicLedgerRepository } from "./public-ledger-repository";
@@ -28,6 +28,7 @@ type Ctx = {
   update: (fn: (d: LedgerData) => LedgerData) => void;
   updatePeriode: (id: string, fn: (p: Periode) => Periode) => void;
   updateKonsolidasi: (fn: (k: KonsolidasiData) => KonsolidasiData) => void;
+  updateSaldoAwal: (saldoAwal: Partial<SaldoAwal>) => void;
   selected: Periode | null;
 };
 const LedgerCtx = createContext<Ctx | null>(null);
@@ -109,6 +110,11 @@ export function LedgerProvider({
       setData((d) => ({ ...d, periode: d.periode.map((p) => (p.id === id ? fn(p) : p)) })),
     [],
   );
+  const updateSaldoAwal = useCallback(
+    (saldoAwal: Partial<SaldoAwal>) =>
+      setData((d) => ({ ...d, saldoAwal: { ...bacaSaldoAwal(d), ...saldoAwal } })),
+    [],
+  );
   const updateKonsolidasi = useCallback(
     (fn: (k: KonsolidasiData) => KonsolidasiData) => setData((d) => {
       const konsolidasi = fn(d.konsolidasi);
@@ -131,7 +137,7 @@ export function LedgerProvider({
   const selected = data.periode.find((p) => p.id === data.selectedId) ?? null;
 
   return (
-    <LedgerCtx.Provider value={{ data, ready, loaded, storageError, canEdit, retryStorage, update, updatePeriode, updateKonsolidasi, selected }}>
+    <LedgerCtx.Provider value={{ data, ready, loaded, storageError, canEdit, retryStorage, update, updatePeriode, updateKonsolidasi, updateSaldoAwal, selected }}>
       {children}
     </LedgerCtx.Provider>
   );
