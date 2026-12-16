@@ -437,6 +437,10 @@
   .report-print-area .cash-report-table thead {
     display: table-header-group;
   }
+  .report-print-area .cash-report-final-summary {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
   .report-print-area .cash-report-table tr {
     break-inside: avoid;
     page-break-inside: avoid;

@@ -377,6 +377,8 @@ function ConsolidationCashPrint({ flow, showDate }: { flow: ConsolidationCashFlo
             </tr>
           </Fragment>
         ))}
+      </tbody>
+      <tbody className="cash-report-final-summary">
         <tr className="border-t-2 font-semibold">
           <td className="border p-1.5" colSpan={showDate ? 3 : 2}>Jumlah</td>
           <td className="border p-1.5"><RupiahOrEmpty value={flow.totalPemasukan} /></td>
@@ -725,12 +727,16 @@ function ExportPage() {
               <th className="border p-1.5 text-left">Pengeluaran</th>
               <th className="border p-1.5 text-left">Saldo</th>
             </tr></thead>
-            <tbody>
-              {cashEntryCount === 0 && <tr><td className="border p-2 text-muted-foreground" colSpan={showDate ? 6 : 5}>Tidak ada data</td></tr>}
+              {cashEntryCount === 0 && (
+                <tbody>
+                  <tr><td className="border p-2 text-muted-foreground" colSpan={showDate ? 6 : 5}>Tidak ada data</td></tr>
+                </tbody>
+              )}
               {cashGroups.map((group) => {
                 let nomor = 0;
                 return (
                   <Fragment key={group.id}>
+                    <tbody>
                     <tr className="border-t-2 border-primary/30 bg-muted font-semibold">
                       <td className="border p-1.5" colSpan={showDate ? 6 : 5}>{group.nama}</td>
                     </tr>
@@ -745,6 +751,8 @@ function ExportPage() {
                         <td className="whitespace-nowrap border p-1.5 text-left"></td>
                       </tr>;
                     })}
+                  </tbody>
+                  <tbody className="cash-report-final-summary">
                     <tr className="border-t font-semibold">
                       <td className="border p-1.5" colSpan={showDate ? 3 : 2}>Jumlah</td>
                       <td className="border p-1.5"><RupiahText value={group.subtotal.pemasukan} /></td>
@@ -767,11 +775,15 @@ function ExportPage() {
                         </tr>
                       </Fragment>
                     ))}
-                  </Fragment>
-                );
-              })}
-              {cashEntryCount > 0 && cashGroups.length > 1 && <tr className="border-t-2 font-bold"><td className="border p-1.5" colSpan={showDate ? 3 : 2}>TOTAL LAPORAN</td><td className="border p-1.5"><RupiahText value={cashFlow.totalPemasukan} /></td><td className="border p-1.5"><RupiahText value={cashFlow.totalPengeluaran} /></td><td className="border p-1.5"><RupiahText value={cashFlow.saldoAkhir} /></td></tr>}
-            </tbody>
+                  </tbody>
+                </Fragment>
+              );
+            })}
+            {cashEntryCount > 0 && cashGroups.length > 1 && (
+              <tbody className="cash-report-final-summary">
+                <tr className="border-t-2 font-bold"><td className="border p-1.5" colSpan={showDate ? 3 : 2}>TOTAL LAPORAN</td><td className="border p-1.5"><RupiahText value={cashFlow.totalPemasukan} /></td><td className="border p-1.5"><RupiahText value={cashFlow.totalPengeluaran} /></td><td className="border p-1.5"><RupiahText value={cashFlow.saldoAkhir} /></td></tr>
+              </tbody>
+            )}
           </table>
           <CashTableMobile
             groups={cashGroups}
