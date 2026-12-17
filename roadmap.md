@@ -8,3 +8,6 @@
 - [x] Simpan data keuangan per pengguna di Lovable Cloud dengan cache lokal.
 - [x] Impor data LocalStorage lama pada penggunaan pertama tanpa menghapus cadangannya.
 - [ ] Uji migrasi data, akses privat, penyimpanan lintas sesi, dan seluruh pengujian aplikasi.
+- [x] Aplikasi bisa dipasang di HP (ikon padi, nama sementara "Poktan Tani Makmur" menunggu jawaban pengguna).
+- [x] Pengunjung melihat pemberitahuan saat admin memperbarui data.
+- [ ] Opsional bila diminta: akses tanpa internet dan notifikasi saat aplikasi tertutup.

@@ -37,3 +37,5 @@ use the editor.
 - Reports contain category records; calculate each category before summing report and period totals to avoid applying percentages twice.
 - Keep the existing storage key and migrate legacy flat reports into the first category with an empty second category to preserve saved transactions and percentages.
 - Store consolidation selections and shared expenses in `LedgerData.konsolidasi`; report IDs stay globally unique so one consolidation can span periods.
+- Installability is manifest-only (`public/manifest.webmanifest` + icons); no service worker, because one would serve stale pages in previews. Add offline support only via the guarded `vite-plugin-pwa` path.
+- Read-only visitors detect new data by polling `public_ledger.updated_at` (`adaDataBaru` in `PublicLedgerRepository`), not by subscribing to the large snapshot row.

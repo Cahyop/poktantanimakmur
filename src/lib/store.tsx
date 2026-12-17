@@ -26,6 +26,8 @@ type Ctx = {
   storageError: string | null;
   canEdit: boolean;
   retryStorage: () => void;
+  dataBaru: boolean;
+  muatDataBaru: () => void;
   update: (fn: (d: LedgerData) => LedgerData) => void;
   updatePeriode: (id: string, fn: (p: Periode) => Periode) => void;
   updateKonsolidasi: (fn: (k: KonsolidasiData) => KonsolidasiData) => void;
@@ -48,7 +50,7 @@ export function LedgerProvider({
     [user],
   );
   const publicRepository = useMemo(() => new PublicLedgerRepository(), []);
-  const repository = injectedRepository ?? (
+  const repository: LedgerRepository | null = injectedRepository ?? (
     authLoading ? null : canEdit ? cloudRepository : publicRepository
   );
   const [data, setData] = useState<LedgerData>(dataKosong);
@@ -58,12 +60,14 @@ export function LedgerProvider({
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [saveAttempt, setSaveAttempt] = useState(0);
   const saveQueue = useRef(Promise.resolve());
+  const [dataBaru, setDataBaru] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setReady(false);
     setLoaded(false);
     setStorageError(null);
+    setDataBaru(false);
     if (!repository) {
       setData(dataKosong());
       setReady(!authLoading);
@@ -99,6 +103,33 @@ export function LedgerProvider({
       },
     );
   }, [data, ready, loaded, repository, saveAttempt, canEdit]);
+
+  // Pengunjung (hanya-baca): periksa berkala apakah admin sudah memperbarui data.
+  useEffect(() => {
+    if (canEdit || !loaded || dataBaru || !repository?.adaDataBaru) return;
+    let cancelled = false;
+    const periksa = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const baru = await repository.adaDataBaru?.();
+        if (baru && !cancelled) setDataBaru(true);
+      } catch (error) {
+        console.warn("Pemeriksaan data baru gagal; akan dicoba lagi.", error);
+      }
+    };
+    const timer = window.setInterval(() => void periksa(), 60_000);
+    const saatTerlihat = () => void periksa();
+    document.addEventListener("visibilitychange", saatTerlihat);
+    window.addEventListener("focus", saatTerlihat);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", saatTerlihat);
+      window.removeEventListener("focus", saatTerlihat);
+    };
+  }, [canEdit, loaded, dataBaru, repository]);
+
+  const muatDataBaru = useCallback(() => setLoadAttempt((attempt) => attempt + 1), []);
 
   const retryStorage = useCallback(() => {
     if (loaded) setSaveAttempt((attempt) => attempt + 1);
@@ -139,7 +170,7 @@ export function LedgerProvider({
   const selected = data.periode.find((p) => p.id === data.selectedId) ?? null;
 
   return (
-    <LedgerCtx.Provider value={{ data, ready, loaded, storageError, canEdit, retryStorage, update, updatePeriode, updateKonsolidasi, updateSaldoAwal, selected }}>
+    <LedgerCtx.Provider value={{ data, ready, loaded, storageError, canEdit, retryStorage, dataBaru, muatDataBaru, update, updatePeriode, updateKonsolidasi, updateSaldoAwal, selected }}>
       {children}
     </LedgerCtx.Provider>
   );

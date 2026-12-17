@@ -5,6 +5,8 @@ const STORAGE_KEY = "combiledger:v1";
 export interface LedgerRepository {
   load(): Promise<LedgerData | null>;
   save(data: LedgerData): Promise<void>;
+  /** Hanya untuk sumber data hanya-baca: apakah ada data lebih baru daripada yang terakhir dimuat. */
+  adaDataBaru?(): Promise<boolean>;
 }
 
 export class LocalStorageLedgerRepository implements LedgerRepository {

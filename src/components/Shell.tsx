@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CalendarRange, FileDown, Layers, LogIn, LogOut } from "lucide-react";
+import { BarChart3, CalendarRange, FileDown, Layers, LogIn, LogOut, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useLedger } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
@@ -16,7 +16,7 @@ const MENU = [
 ] as const;
 
 export function Shell() {
-  const { data, update, ready, loaded, storageError, retryStorage, canEdit } = useLedger();
+  const { data, update, ready, loaded, storageError, retryStorage, canEdit, dataBaru, muatDataBaru } = useLedger();
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -111,6 +111,14 @@ export function Shell() {
                 <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-card p-4">
                   <p className="text-sm text-destructive">{storageError}</p>
                   <Button size="sm" variant="outline" onClick={retryStorage}>Coba lagi</Button>
+                </div>
+              )}
+              {dataBaru && (
+                <div role="status" className="no-print mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sidebar-primary/40 bg-card p-4">
+                  <p className="text-sm font-medium">Ada data baru dari admin.</p>
+                  <Button size="sm" onClick={muatDataBaru}>
+                    <RefreshCw className="h-4 w-4" /> Tampilkan data terbaru
+                  </Button>
                 </div>
               )}
               <Outlet />
