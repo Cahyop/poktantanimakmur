@@ -13,11 +13,15 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedCombiRouteImport } from './routes/_authenticated/combi'
 import { Route as AuthenticatedExportRouteImport } from './routes/_authenticated/export'
 import { Route as AuthenticatedKonsolidasiRouteImport } from './routes/_authenticated/konsolidasi'
+import { Route as AuthenticatedKontakRouteImport } from './routes/_authenticated/kontak'
 import { Route as AuthenticatedLaporanRouteImport } from './routes/_authenticated/laporan'
 import { Route as AuthenticatedPengeluaranRouteImport } from './routes/_authenticated/pengeluaran'
+import { Route as AuthenticatedPengumumanRouteImport } from './routes/_authenticated/pengumuman'
 import { Route as AuthenticatedPeriodeRouteImport } from './routes/_authenticated/periode'
+import { Route as AuthenticatedProfilRouteImport } from './routes/_authenticated/profil'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -38,6 +42,11 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCombiRoute = AuthenticatedCombiRouteImport.update({
+  id: '/combi',
+  path: '/combi',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedExportRoute = AuthenticatedExportRouteImport.update({
   id: '/export',
   path: '/export',
@@ -49,6 +58,11 @@ const AuthenticatedKonsolidasiRoute =
     path: '/konsolidasi',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedKontakRoute = AuthenticatedKontakRouteImport.update({
+  id: '/kontak',
+  path: '/kontak',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedLaporanRoute = AuthenticatedLaporanRouteImport.update({
   id: '/laporan',
   path: '/laporan',
@@ -60,9 +74,19 @@ const AuthenticatedPengeluaranRoute =
     path: '/pengeluaran',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedPengumumanRoute = AuthenticatedPengumumanRouteImport.update({
+  id: '/pengumuman',
+  path: '/pengumuman',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPeriodeRoute = AuthenticatedPeriodeRouteImport.update({
   id: '/periode',
   path: '/periode',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedProfilRoute = AuthenticatedProfilRouteImport.update({
+  id: '/profil',
+  path: '/profil',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 
@@ -70,20 +94,28 @@ export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/combi': typeof AuthenticatedCombiRoute
   '/export': typeof AuthenticatedExportRoute
   '/konsolidasi': typeof AuthenticatedKonsolidasiRoute
+  '/kontak': typeof AuthenticatedKontakRoute
   '/laporan': typeof AuthenticatedLaporanRoute
   '/pengeluaran': typeof AuthenticatedPengeluaranRoute
+  '/pengumuman': typeof AuthenticatedPengumumanRoute
   '/periode': typeof AuthenticatedPeriodeRoute
+  '/profil': typeof AuthenticatedProfilRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/combi': typeof AuthenticatedCombiRoute
   '/export': typeof AuthenticatedExportRoute
   '/konsolidasi': typeof AuthenticatedKonsolidasiRoute
+  '/kontak': typeof AuthenticatedKontakRoute
   '/laporan': typeof AuthenticatedLaporanRoute
   '/pengeluaran': typeof AuthenticatedPengeluaranRoute
+  '/pengumuman': typeof AuthenticatedPengumumanRoute
   '/periode': typeof AuthenticatedPeriodeRoute
+  '/profil': typeof AuthenticatedProfilRoute
   '/': typeof AuthenticatedIndexRoute
 }
 export interface FileRoutesById {
@@ -91,11 +123,15 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_authenticated/combi': typeof AuthenticatedCombiRoute
   '/_authenticated/export': typeof AuthenticatedExportRoute
   '/_authenticated/konsolidasi': typeof AuthenticatedKonsolidasiRoute
+  '/_authenticated/kontak': typeof AuthenticatedKontakRoute
   '/_authenticated/laporan': typeof AuthenticatedLaporanRoute
   '/_authenticated/pengeluaran': typeof AuthenticatedPengeluaranRoute
+  '/_authenticated/pengumuman': typeof AuthenticatedPengumumanRoute
   '/_authenticated/periode': typeof AuthenticatedPeriodeRoute
+  '/_authenticated/profil': typeof AuthenticatedProfilRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
 }
 export interface FileRouteTypes {
@@ -104,31 +140,43 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/combi'
     | '/export'
     | '/konsolidasi'
+    | '/kontak'
     | '/laporan'
     | '/pengeluaran'
+    | '/pengumuman'
     | '/periode'
+    | '/profil'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
     | '/reset-password'
+    | '/combi'
     | '/export'
     | '/konsolidasi'
+    | '/kontak'
     | '/laporan'
     | '/pengeluaran'
+    | '/pengumuman'
     | '/periode'
+    | '/profil'
     | '/'
   id:
     | '__root__'
     | '/_authenticated'
     | '/auth'
     | '/reset-password'
+    | '/_authenticated/combi'
     | '/_authenticated/export'
     | '/_authenticated/konsolidasi'
+    | '/_authenticated/kontak'
     | '/_authenticated/laporan'
     | '/_authenticated/pengeluaran'
+    | '/_authenticated/pengumuman'
     | '/_authenticated/periode'
+    | '/_authenticated/profil'
     | '/_authenticated/'
   fileRoutesById: FileRoutesById
 }
@@ -168,6 +216,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/combi': {
+      id: '/_authenticated/combi'
+      path: '/combi'
+      fullPath: '/combi'
+      preLoaderRoute: typeof AuthenticatedCombiRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/export': {
       id: '/_authenticated/export'
       path: '/export'
@@ -180,6 +235,13 @@ declare module '@tanstack/react-router' {
       path: '/konsolidasi'
       fullPath: '/konsolidasi'
       preLoaderRoute: typeof AuthenticatedKonsolidasiRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/kontak': {
+      id: '/_authenticated/kontak'
+      path: '/kontak'
+      fullPath: '/kontak'
+      preLoaderRoute: typeof AuthenticatedKontakRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/laporan': {
@@ -196,6 +258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPengeluaranRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/pengumuman': {
+      id: '/_authenticated/pengumuman'
+      path: '/pengumuman'
+      fullPath: '/pengumuman'
+      preLoaderRoute: typeof AuthenticatedPengumumanRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/periode': {
       id: '/_authenticated/periode'
       path: '/periode'
@@ -203,24 +272,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPeriodeRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/profil': {
+      id: '/_authenticated/profil'
+      path: '/profil'
+      fullPath: '/profil'
+      preLoaderRoute: typeof AuthenticatedProfilRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedCombiRoute: typeof AuthenticatedCombiRoute
   AuthenticatedExportRoute: typeof AuthenticatedExportRoute
   AuthenticatedKonsolidasiRoute: typeof AuthenticatedKonsolidasiRoute
+  AuthenticatedKontakRoute: typeof AuthenticatedKontakRoute
   AuthenticatedLaporanRoute: typeof AuthenticatedLaporanRoute
   AuthenticatedPengeluaranRoute: typeof AuthenticatedPengeluaranRoute
+  AuthenticatedPengumumanRoute: typeof AuthenticatedPengumumanRoute
   AuthenticatedPeriodeRoute: typeof AuthenticatedPeriodeRoute
+  AuthenticatedProfilRoute: typeof AuthenticatedProfilRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedCombiRoute: AuthenticatedCombiRoute,
   AuthenticatedExportRoute: AuthenticatedExportRoute,
   AuthenticatedKonsolidasiRoute: AuthenticatedKonsolidasiRoute,
+  AuthenticatedKontakRoute: AuthenticatedKontakRoute,
   AuthenticatedLaporanRoute: AuthenticatedLaporanRoute,
   AuthenticatedPengeluaranRoute: AuthenticatedPengeluaranRoute,
+  AuthenticatedPengumumanRoute: AuthenticatedPengumumanRoute,
   AuthenticatedPeriodeRoute: AuthenticatedPeriodeRoute,
+  AuthenticatedProfilRoute: AuthenticatedProfilRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
 }
 

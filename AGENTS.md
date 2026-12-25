@@ -31,7 +31,7 @@ use the editor.
 
 ## Project rules
 - Ledger data is stored per user in Lovable Cloud through `CloudLedgerRepository`; `src/lib/store.tsx` loads it in useEffect and keeps a user-scoped local cache. Never overwrite or delete the original `combiledger:v1` LocalStorage value during import.
-- All financial pages live under `_authenticated`; only `/auth` and `/reset-password` are public. Browser database access uses the generated client with owner-scoped RLS, never the admin client.
+- Financial pages remain under `_authenticated`; portal pages also use this pathless layout. Preserve existing Cloud access controls; browser database access uses the generated client, never the admin client.
 - Financial formulas live only in `src/lib/ledger.ts` (tested in src/test/ledger.test.ts); pages never recompute them inline.
 - Each menu item is its own route file; shared layout is `src/components/Shell.tsx`.
 - Reports contain category records; calculate each category before summing report and period totals to avoid applying percentages twice.
@@ -39,3 +39,5 @@ use the editor.
 - Store consolidation selections and shared expenses in `LedgerData.konsolidasi`; report IDs stay globally unique so one consolidation can span periods.
 - Installability is manifest-only (`public/manifest.webmanifest` + icons); no service worker, because one would serve stale pages in previews. Add offline support only via the guarded `vite-plugin-pwa` path.
 - Read-only visitors detect new data by polling `public_ledger.updated_at` (`adaDataBaru` in `PublicLedgerRepository`), not by subscribing to the large snapshot row.
+
+- Portal navigation lives in Shell; show financial subnavigation only within Combi pages and preserve existing financial URLs to avoid breaking shared links.

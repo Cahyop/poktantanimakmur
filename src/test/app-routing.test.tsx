@@ -15,10 +15,13 @@ describe("App routing", () => {
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
 
-  it("keeps dashboard, auth, and password reset routes reachable", () => {
+  it("keeps portal, financial pages, auth, and password reset routes reachable", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 
     expect(router.matchRoutes("/").map((match) => match.routeId)).toContain("/_authenticated/");
+    for (const path of ["combi", "laporan", "periode", "konsolidasi", "export", "profil", "pengumuman", "kontak"]) {
+      expect(router.matchRoutes(`/${path}`).at(-1)?.routeId).toBe(`/_authenticated/${path}`);
+    }
     expect(router.matchRoutes("/auth").at(-1)?.routeId).toBe("/auth");
     expect(router.matchRoutes("/reset-password").at(-1)?.routeId).toBe("/reset-password");
   });
