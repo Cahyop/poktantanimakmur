@@ -64,6 +64,13 @@ export function Shell() {
       <Outlet />
       </>}
     </main>
-    <footer className="no-print mt-6 border-t bg-card"><div className="mx-auto grid max-w-6xl gap-4 px-4 py-7 sm:grid-cols-2 sm:px-8"><div><p className="font-semibold text-primary">Poktan Tani Makmur</p><p className="mt-1 text-xs text-muted-foreground">Informasi kelompok dan laporan kegiatan pertanian.</p></div><div className="flex flex-wrap gap-5 text-sm sm:justify-end"><Link to="/profil" className="hover:underline">Profil</Link><Link to="/laporan" className="hover:underline">Laporan</Link><Link to="/kontak" className="hover:underline">Kontak</Link></div></div></footer>
+    <footer className="no-print mt-6 bg-sidebar text-sidebar-foreground">
+      <div className="mx-auto grid max-w-6xl gap-9 px-4 py-10 sm:px-8 md:grid-cols-3">
+        <div><p className="text-lg font-bold">Poktan Tani Makmur</p><p className="mt-3 text-sm leading-relaxed text-sidebar-foreground/80">Informasi kelompok dan laporan kegiatan pertanian.</p><nav aria-label="Tautan footer" className="mt-5 flex flex-wrap gap-x-5 gap-y-3 text-sm"><Link to="/profil" className="hover:underline">Profil</Link><Link to="/laporan" className="hover:underline">Laporan</Link><Link to="/pengumuman" className="hover:underline">Pengumuman</Link></nav></div>
+        <div><h2 className="font-semibold">Kontak Kami</h2><address className="mt-3 space-y-3 text-sm not-italic leading-relaxed text-sidebar-foreground/80"><p>Dusun Plumpun, Desa Bakung Pringgodani,<br />Kec. Balongbendo, Kab. Sidoarjo 61263</p><p>Driyono · Ketua Poktan Tani Makmur<br /><a href="tel:+6285731355534" className="text-sidebar-foreground underline underline-offset-4">085731355534</a></p></address></div>
+        <div><h2 className="font-semibold">Informasi Layanan</h2><p className="mt-3 text-sm leading-relaxed text-sidebar-foreground/80">Belum ada jam layanan tetap. Untuk keperluan atau informasi kelompok, silakan hubungi Driyono melalui nomor di atas.</p><Link to="/kontak" className="mt-5 inline-block text-sm underline underline-offset-4">Lihat informasi kontak</Link></div>
+      </div>
+      <div className="border-t border-sidebar-foreground/15"><p className="mx-auto max-w-6xl px-4 py-5 text-xs text-sidebar-foreground/70 sm:px-8">© Poktan Tani Makmur. Portal Kelompok Tani.</p></div>
+    </footer>
   </div>;
 }

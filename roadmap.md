@@ -6,5 +6,6 @@
 - [x] Periksa navigasi komputer/HP, cetak, tes, dan build; simpan perubahan.
 
 # Menunggu data atau akses pengguna
-- [ ] Isi profil lengkap, susunan pengurus, alamat, nomor kontak, dan pengumuman nyata (menunggu informasi pengguna).
+- [x] Isi alamat resmi, ketua dan nomor kontak pada Profil/Kontak; footer navy tiga kolom.
+- [ ] Profil lengkap, pengurus lainnya dan pengumuman nyata (menunggu informasi pengguna).
 - [ ] Uji impor LocalStorage dan lintas perangkat dengan akun admin nyata (menunggu akses akun; tes repository sudah tersedia).
